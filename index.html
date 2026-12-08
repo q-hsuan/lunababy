@@ -135,6 +135,7 @@ a.buy{color:var(--blue);font-weight:700}
   <div class="scroll"><table id="week"></table></div>
   <div id="trendWrap"><h2>趨勢圖</h2>
     <div class="chips" id="trendTabs"><button class="pill on" data-tr="weight">體重</button><button class="pill" data-tr="food">每天吃飯次數</button><button class="pill" data-tr="vomit">每天嘔吐次數</button><button class="pill" data-tr="lab">驗血指標</button></div>
+    <div class="chips" id="rangeTabs" style="margin-top:8px"><button class="pill" data-rg="90">近 3 個月</button><button class="pill" data-rg="365">近 1 年</button><button class="pill on" data-rg="0">全部</button></div>
     <select class="inp" id="labSel" style="display:none;max-width:340px;margin-top:10px" aria-label="驗血指標"></select>
     <div class="fig" id="trendFig" style="margin-top:10px"></div><p class="status" id="trendNote"></p></div>
   <div id="labWrap"></div>
@@ -303,40 +304,42 @@ const weightPts=()=>logs.filter(e=>e.kind==='weight'&&Number(e.v?.kg)>0).map(e=>
 function dailyPts(kind,days){const out=[];for(let i=days-1;i>=0;i--){const k=dayKey(Date.now()-i*864e5);const [Y,M,D]=k.split('-').map(Number);out.push({t:new Date(Y,M-1,D).getTime(),y:logs.filter(e=>e.kind===kind&&dayKey(e.ts)===k).length})}return out}
 function labPts(name){return logs.filter(e=>e.kind==='lab'&&(e.v?.labs||[]).length).sort((a,b)=>a.ts-b.ts).map(e=>{const r=e.v.labs.find(x=>x[0]===name);if(!r)return null;const y=parseFloat(String(r[1]).replace(/[^0-9.]/g,''));return isNaN(y)?null:{t:e.ts,y,flag:!!r[4],ref:r[3],unit:r[2]}}).filter(Boolean)}
 function sparkSVG(pts){if(pts.length<2)return'';pts=pts.slice(-12);const ys=pts.map(p=>p.y),lo=Math.min(...ys),hi=Math.max(...ys),t0=pts[0].t,t1=pts[pts.length-1].t||t0+1;
-  const xy=pts.map(p=>[((p.t-t0)/((t1-t0)||1))*96+2,26-((p.y-lo)/((hi-lo)||1))*22]);
+  const xy=pts.map((p,i)=>[(i/(pts.length-1))*96+2,26-((p.y-lo)/((hi-lo)||1))*22]);
   return `<svg viewBox="0 0 100 30" preserveAspectRatio="none" style="width:100%;height:30px;display:block;margin:4px 0" aria-hidden="true"><polyline points="${xy.map(a=>a.join(',')).join(' ')}" fill="none" stroke="var(--blue)" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><circle cx="${xy[xy.length-1][0]}" cy="${xy[xy.length-1][1]}" r="3" fill="var(--blue)" vector-effect="non-scaling-stroke"/></svg>`}
 function chartSVG(W,H,pts,o){
   if(!pts.length)return `<svg viewBox="0 0 ${W} ${H}"><text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mut)" font-size="15">還沒有資料</text></svg>`;
   const P={l:W<420?38:48,r:16,t:16,b:30};let ys=pts.map(p=>p.y);if(o.band)ys=ys.concat(o.band);
-  let lo=o.zero?0:Math.min(...ys),hi=Math.max(...ys);const pad=(hi-lo)*.12||1;if(!o.zero)lo=Math.min(...ys)>=0?Math.max(0,lo-pad):lo-pad;hi+=pad;if(o.zero)hi=Math.max(hi,2);
+  let lo=o.zero?0:Math.min(...ys),hi=Math.max(...ys);const pad=(hi-lo)*.12||1;if(!o.zero)lo=Math.min(...ys)>=0?Math.max(0,lo-pad):lo-pad;hi+=pad;if(o.zero)hi=Math.max(hi,2);if(o.minSpan&&hi-lo<o.minSpan){const m=(hi+lo)/2;lo=Math.max(0,m-o.minSpan/2);hi=lo+o.minSpan}
   let t0=pts[0].t,t1=pts[pts.length-1].t;if(t1===t0){t0-=864e5;t1+=864e5}
-  const iw=W-P.l-P.r,ih=H-P.t-P.b,X=t=>o.bars?P.l+(pts.findIndex(p=>p.t===t)+.5)*iw/pts.length:P.l+(t-t0)/(t1-t0)*iw,Y=y=>P.t+ih-(y-lo)/(hi-lo)*ih;
+  const iw=W-P.l-P.r,ih=H-P.t-P.b,X=t=>(o.bars||o.even)?P.l+(o.bars?(pts.findIndex(p=>p.t===t)+.5)/pts.length:(pts.length>1?pts.findIndex(p=>p.t===t)/(pts.length-1):.5))*iw:P.l+(t-t0)/(t1-t0)*iw,Y=y=>P.t+ih-(y-lo)/(hi-lo)*ih;
   const dec=hi-lo<3?(hi-lo<.6?2:1):0;let g='';
   if(o.zero){const st=Math.max(1,Math.ceil(hi/4));hi=st*4}
   for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${P.l-6}" y="${y+4}" text-anchor="end" font-size="12" fill="var(--mut)">${o.zero?Math.round(v):v.toFixed(dec)}</text>`}
   if(o.band){const a=Y(o.band[1]),b=Y(o.band[0]);g+=`<rect x="${P.l}" y="${a}" width="${iw}" height="${b-a}" fill="var(--ok)" opacity=".1"/><text x="${W-P.r-4}" y="${a+14}" text-anchor="end" font-size="12" fill="var(--ok)">參考區間</text>`}
   const long=new Date(pts[0].t).getFullYear()!==new Date(pts[pts.length-1].t).getFullYear()||new Date(pts[0].t).getFullYear()!==new Date().getFullYear();
-  const lab=o.bars?[0,Math.floor(pts.length/2),pts.length-1]:(pts.length<=6&&W>=420?pts.map((_,i)=>i):[0,pts.length-1]);
-  for(const i of [...new Set(lab)]){const p=pts[i];g+=`<text x="${X(p.t)}" y="${H-8}" text-anchor="${i===0&&!o.bars?'start':i===pts.length-1&&!o.bars?'end':'middle'}" font-size="12" fill="var(--mut)">${fmtD(p.t,long)}</text>`}
+  const gap=long?64:46,lab=[];let lastX=-1e9;for(let i=0;i<pts.length;i++){const x=X(pts[i].t);if(x-lastX>=gap){lab.push(i);lastX=x}}
+  if(pts.length>1&&lab[lab.length-1]!==pts.length-1){if(X(pts[pts.length-1].t)-X(pts[lab[lab.length-1]].t)<gap&&lab.length>1)lab.pop();lab.push(pts.length-1)}
+  for(const i of lab){const p=pts[i];g+=`<text x="${X(p.t)}" y="${H-8}" text-anchor="${i===0&&!o.bars&&pts.length>1?'start':i===pts.length-1&&!o.bars&&pts.length>1?'end':'middle'}" font-size="12" fill="var(--mut)">${fmtD(p.t,long)}</text>`}
   if(o.bars){const bw=Math.max(3,iw/pts.length*.62);for(const p of pts)if(p.y>0)g+=`<rect x="${X(p.t)-bw/2}" y="${Y(p.y)}" width="${bw}" height="${Y(0)-Y(p.y)}" rx="2" fill="${o.alarm?'var(--red)':'var(--blue)'}"><title>${fmtD(p.t)}：${p.y} 次</title></rect>`}
   else{g+=`<polyline points="${pts.map(p=>X(p.t)+','+Y(p.y)).join(' ')}" fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linejoin="round"/>`;
     for(const p of pts)g+=`<circle cx="${X(p.t)}" cy="${Y(p.y)}" r="4.5" fill="${p.flag?'var(--red)':'var(--blue)'}" stroke="var(--bg)" stroke-width="2"><title>${fmtD(p.t,true)}：${p.y}${o.unit?' '+o.unit:''}</title></circle>`;
     const L=pts[pts.length-1],lx=X(L.t),ly=Y(L.y);g+=`<text x="${lx-8}" y="${ly-10}" text-anchor="end" font-size="13" font-weight="700" fill="${L.flag?'var(--red)':'var(--ink)'}">${L.y}${o.unit?' '+o.unit:''}</text>`}
   return `<svg viewBox="0 0 ${W} ${H}" role="img">${g}</svg>`}
-let trendKind='weight';
+let trendKind='weight',trendRange=0;
 function trendSpec(kind){
-  if(kind==='weight'){const pts=weightPts();return {pts,o:{unit:'公斤'},note:pts.length?`共 ${pts.length} 筆，最近一次 ${pts[pts.length-1].y} 公斤（${fmtD(pts[pts.length-1].t,true)}）`:'記錄體重後就會出現'}}
+  if(kind==='weight'){const all=weightPts(),pts=trendRange?all.filter(p=>p.t>=Date.now()-trendRange*864e5):all;return {pts,o:{unit:'公斤',even:true,minSpan:1},note:(trendRange&&!pts.length&&all.length?'這段時間沒有體重紀錄，改選「全部」看看。':'')+(pts.length?`共 ${pts.length} 筆，最近一次 ${pts[pts.length-1].y} 公斤（${fmtD(pts[pts.length-1].t,true)}）`:'記錄體重後就會出現')}}
   if(kind==='food'){const pts=dailyPts('food',30);return {pts,o:{bars:true,zero:true},note:'最近 30 天，每天記錄的吃飯次數'}}
   if(kind==='vomit'){const pts=dailyPts('vomit',30),n=pts.reduce((a,p)=>a+p.y,0);return {pts,o:{bars:true,zero:true,alarm:true},note:`最近 30 天共吐了 ${n} 次`}}
   const name=$('#labSel').value,pts=labPts(name),ref=pts.find(p=>p.ref)?.ref||'',m=ref.match(/([\d.]+)\s*-\s*([\d.]+)/);
-  return {pts,o:{unit:pts[0]?.unit||'',band:m?[Number(m[1]),Number(m[2])]:null},note:name?`${name}${ref?'，參考區間 '+ref:''}。紅點是報告標示偏高或偏低的那次。`:'還沒有驗血紀錄'}}
+  return {pts,o:{even:true,unit:pts[0]?.unit||'',band:m?[Number(m[1]),Number(m[2])]:null},note:name?`${name}${ref?'，參考區間 '+ref:''}。紅點是報告標示偏高或偏低的那次。`:'還沒有驗血紀錄'}}
 function drawTrend(){const f=$('#trendFig');if(!f)return;
   const names=TREND.concat(['紅血球','血糖 (GLU)','肌酸酐 (CREA)','血中尿素氮 (BUN)','總蛋白 (TP)','白蛋白 (ALB)']).filter(n=>labPts(n).length);
-  const sel=$('#labSel'),cur=sel.value;sel.innerHTML=names.map(n=>`<option${n===cur?' selected':''}>${esc(n)}</option>`).join('');sel.style.display=trendKind==='lab'?'':'none';
+  const sel=$('#labSel'),cur=sel.value;sel.innerHTML=names.map(n=>`<option${n===cur?' selected':''}>${esc(n)}</option>`).join('');sel.style.display=trendKind==='lab'?'':'none';$('#rangeTabs').style.display=trendKind==='weight'?'':'none';
   const sp=trendSpec(trendKind);f.innerHTML=chartSVG(f.clientWidth||600,f.clientHeight||280,sp.pts,sp.o);$('#trendNote').textContent=sp.note}
 const trendRO=new ResizeObserver(()=>drawTrend());trendRO.observe($('#trendFig'));
 $('#trendTabs').addEventListener('click',e=>{const b=e.target.closest('[data-tr]');if(!b)return;trendKind=b.dataset.tr;document.querySelectorAll('#trendTabs .pill').forEach(x=>x.classList.toggle('on',x===b));drawTrend()});
 $('#labSel').addEventListener('change',drawTrend);
+$('#rangeTabs').addEventListener('click',e=>{const b=e.target.closest('[data-rg]');if(!b)return;trendRange=Number(b.dataset.rg);document.querySelectorAll('#rangeTabs .pill').forEach(x=>x.classList.toggle('on',x===b));drawTrend()});
 function openBig(){open(`<h3>體重走勢</h3><div class="fig" id="bigFig"></div><p class="status" id="bigNote"></p><div class="foot"><button class="ghost" id="sCancel">關閉</button></div>`);
   requestAnimationFrame(()=>{const f=panel.querySelector('#bigFig');if(!f)return;const sp=trendSpec('weight');f.innerHTML=chartSVG(f.clientWidth,f.clientHeight,sp.pts,sp.o);panel.querySelector('#bigNote').textContent=sp.note})}
 $('#tiles').addEventListener('click',e=>{if(e.target.closest('[data-big]'))openBig()});
