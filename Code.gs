@@ -9,7 +9,7 @@ const TZ = 'Asia/Taipei';
 const LOG_SHEET = '紀錄', STOCK_SHEET = '庫存', SET_SHEET = '設定';
 const LOG_H = ['id', 'ts', '時間', '項目', '誰記錄', '內容', '備註'];
 const STOCK_H = ['id', '名稱', '資料'];
-const KIND_NAME = {food:'吃飯', water:'喝水', pee:'尿尿', poop:'便便', vomit:'嘔吐', mood:'精神', weight:'體重', med:'吃藥看醫生'};
+const KIND_NAME = {food:'吃飯', water:'喝水', pee:'尿尿', poop:'便便', vomit:'嘔吐', mood:'精神', weight:'體重', teeth:'牙齒', med:'吃藥看醫生'};
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('index')
@@ -34,6 +34,7 @@ function setup() {
   });
   ScriptApp.newTrigger('dailyCheck').timeBased().everyDays(1).atHour(20).inTimezone(TZ).create();
   MailApp.getRemainingDailyQuota(); // 讓 Google 一併詢問寄信權限
+  folder_(); // 建立放照片的資料夾，並詢問雲端硬碟權限
 }
 
 function sheet_(name, header) {
@@ -95,6 +96,35 @@ function deleteLog(pw, id) {
 function deleteById_(s, id) {
   const rows = rowsOf_(s);
   for (let i = rows.length - 1; i >= 0; i--) if (String(rows[i][0]) === String(id)) { s.deleteRow(i + 2); return; }
+}
+
+// ---------- 照片（存在你雲端硬碟的「Luna 照護照片」資料夾） ----------
+function folder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('photoFolder');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  const f = DriveApp.createFolder('Luna 照護照片');
+  props.setProperty('photoFolder', f.getId());
+  return f;
+}
+function uploadPhoto(pw, dataUrl) {
+  check_(pw);
+  const m = String(dataUrl).match(/^data:(image\/(jpeg|png|webp));base64,(.+)$/);
+  if (!m) throw new Error('照片格式不對');
+  const bytes = Utilities.base64Decode(m[3]);
+  if (bytes.length > 5e6) throw new Error('照片太大');
+  const name = 'Luna_' + Utilities.formatDate(new Date(), TZ, 'yyyyMMdd_HHmmss') + '.' + (m[2] === 'jpeg' ? 'jpg' : m[2]);
+  return folder_().createFile(Utilities.newBlob(bytes, m[1], name)).getId();
+}
+function getPhoto(pw, id) {
+  check_(pw);
+  const f = DriveApp.getFileById(String(id)), fid = folder_().getId();
+  let ok = false;
+  const ps = f.getParents();
+  while (ps.hasNext()) if (ps.next().getId() === fid) ok = true;
+  if (!ok) throw new Error('找不到照片');
+  const b = f.getBlob();
+  return 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes());
 }
 
 // ---------- 庫存 ----------
@@ -164,7 +194,7 @@ function dailyCheck() {
 
 // ---------- 給 GitHub Pages 版本呼叫的入口 ----------
 function doPost(e) {
-  const API = {getAll: getAll, addLog: addLog, deleteLog: deleteLog, saveStock: saveStock, deleteStock: deleteStock, saveBoard: saveBoard};
+  const API = {getAll: getAll, addLog: addLog, deleteLog: deleteLog, saveStock: saveStock, deleteStock: deleteStock, saveBoard: saveBoard, uploadPhoto: uploadPhoto, getPhoto: getPhoto};
   let out;
   try {
     const req = JSON.parse(e.postData.contents);

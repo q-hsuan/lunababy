@@ -98,7 +98,7 @@ td.hi{color:var(--red);font-weight:900}
 .empty{color:var(--mut);padding:16px;text-align:center;background:var(--soft);border-radius:12px}
 a.buy{color:var(--blue);font-weight:700}
 @media(min-width:700px){.wrap{max-width:none;padding:0 clamp(20px,3vw,48px)}#stock{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-bottom:14px}#stock .item{margin:0}#addItem{max-width:420px}}
-@media(min-width:1000px){.tiles{grid-template-columns:repeat(6,minmax(0,1fr))}.btns{grid-template-columns:repeat(8,minmax(0,1fr))}.alerts{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+@media(min-width:1000px){.tiles{grid-template-columns:repeat(7,minmax(0,1fr))}.btns{grid-template-columns:repeat(9,minmax(0,1fr))}.alerts{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
 #v-hist.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);column-gap:40px;align-items:start}#v-hist>h2:nth-of-type(1){grid-column:1;grid-row:1}#v-hist>.scroll{grid-column:1;grid-row:2}#v-hist>h2:nth-of-type(2){grid-column:2;grid-row:1}#v-hist>#hist{grid-column:2;grid-row:2}}
 @media(prefers-reduced-motion:no-preference){.sheet.on .panel{animation:up .22s ease-out}@keyframes up{from{transform:translateY(40px);opacity:.4}}}
 @media(max-width:600px){table{font-size:15px}.hero{grid-template-columns:minmax(0,1fr) 84px}.cat{width:84px;height:84px}}
@@ -170,9 +170,10 @@ const KINDS={
  vomit:{n:'嘔吐',hint:'吐了什麼',f:[{k:'what',l:'吐出什麼',t:'one',o:['毛球','食物','黃水或液體','其他']}]},
  mood:{n:'精神',hint:'今天看起來',f:[{k:'lv',l:'精神狀況',t:'one',o:['很好','普通','懶懶的','不舒服']}]},
  weight:{n:'體重',hint:'公斤',f:[{k:'kg',l:'體重（公斤）',t:'num',u:'公斤'}]},
+ teeth:{n:'牙齒',hint:'刷牙、牙齦',f:[{k:'act',l:'做了什麼',t:'multi',o:['刷牙','潔牙零食','看牙醫']},{k:'odd',l:'有沒有異常',t:'multi',o:['牙齦紅腫','口臭','牙結石','流口水','牙齒斷掉','吃東西怪怪的']}]},
  med:{n:'吃藥看醫生',hint:'藥名、診所',f:[{k:'what',l:'做了什麼',t:'one',o:['吃藥','看醫生','打疫苗','驅蟲']},{k:'name',l:'藥名或醫院',t:'text'}]}
 };
-const ORDER=['food','water','pee','poop','vomit','mood','weight','med'];
+const ORDER=['food','water','pee','poop','vomit','mood','weight','teeth','med'];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -225,6 +226,7 @@ function renderToday(){
     {k:'尿尿',v:peeN+' 團',d:pee.length?'清了 '+pee.length+' 次砂盆':'今天還沒記錄',w:pee.some(e=>(e.v?.odd||[]).length)},
     {k:'便便',v:poop.length+' 次',d:lp?'上次 '+ago(lp.ts)+'・'+(lp.v?.shape||''):'還沒有紀錄',w:poop.some(e=>e.v?.shape==='拉肚子'||(e.v?.odd||[]).length)||(poopH!==null&&poopH>48)},
     {k:'精神',v:lm?lm.v?.lv||'—':'—',d:lm?ago(lm.ts)+'記錄':'還沒有紀錄',w:lm&&lm.v?.lv==='不舒服'},
+    (()=>{const lt=logs.find(e=>e.kind==='teeth'),lb=logs.find(e=>e.kind==='teeth'&&(e.v?.act||[]).includes('刷牙'));return {k:'牙齒',v:lt?((lt.v?.odd||[]).length?lt.v.odd[0]:'正常'):'—',d:lb?'上次刷牙 '+ago(lb.ts):'還沒有刷牙紀錄',w:lt&&(lt.v?.odd||[]).length&&(Date.now()-lt.ts)<7*864e5}})(),
     {k:'體重',v:lw?lw.v.kg+' 公斤':'—',d:lw?(pw?((lw.v.kg-pw.v.kg>=0?'比上次 +':'比上次 ')+(lw.v.kg-pw.v.kg).toFixed(2)):'第一次記錄')+'・'+dayLabel(dayKey(lw.ts)):'還沒有紀錄'}
   ];
   $('#tiles').innerHTML=tiles.map(t=>`<div class="tile${t.w?' warn':''}"><div class="k">${esc(t.k)}</div><div class="v">${esc(t.v)}</div><div class="d">${esc(t.d)}</div></div>`).join('');
@@ -254,7 +256,7 @@ function renderHist(){
   if(!logs.length){$('#hist').innerHTML='<div class="empty">還沒有紀錄</div>';return}
   let out='',cur='';
   for(const e of logs.slice(0,200)){const k=dayKey(e.ts);if(k!==cur){cur=k;out+=`<div class="day">${esc(dayLabel(k))}</div>`}
-    out+=`<div class="ent"><div class="t">${hm(e.ts)}</div><div><b>${esc(KINDS[e.kind]?.n||e.kind)}</b> ${esc(summary(e))}<div class="w">${esc(who(e.by))}記錄</div></div>${canWrite?`<button class="x" data-del="${esc(e.id)}">刪除</button>`:''}</div>`}
+    out+=`<div class="ent"><div class="t">${hm(e.ts)}</div><div><b>${esc(KINDS[e.kind]?.n||e.kind)}</b> ${esc(summary(e))}${(e.v?.photos||[]).length?`<button class="ghost" style="margin-top:4px" data-photos="${esc(e.id)}">看照片（${e.v.photos.length}）</button>`:''}<div class="w">${esc(who(e.by))}記錄</div></div>${canWrite?`<button class="x" data-del="${esc(e.id)}">刪除</button>`:''}</div>`}
   $('#hist').innerHTML=out;
 }
 
@@ -289,7 +291,7 @@ sheet.addEventListener('click',e=>{if(e.target===sheet)close()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.classList.contains('on'))close()});
 
 function openLog(kind){
-  const K=KINDS[kind];form={kind,v:{},tsEdited:false};
+  const K=KINDS[kind];form={kind,v:{},tsEdited:false,photos:[]};
   for(const f of K.f){if(f.t==='step')form.v[f.k]=f.d;if(f.t==='multi')form.v[f.k]=[]}
   const lastW=kind==='weight'?logs.find(e=>e.kind==='weight')?.v?.kg:'';
   open(`<h3>記錄：${K.n}</h3>${K.f.map(f=>`<div class="fl">${f.l}</div>${
@@ -297,12 +299,14 @@ function openLog(kind){
     f.t==='step'?`<div class="step" data-f="${f.k}"><button data-s="-1" aria-label="減少">−</button><b>${f.d}</b><button data-s="1" aria-label="增加">＋</button></div>`:
     f.t==='num'?`<input class="inp" type="number" inputmode="decimal" step="any" min="0" data-in="${f.k}" placeholder="${lastW?'上次 '+esc(lastW):''}">`:
     `<input class="inp" type="text" data-in="${f.k}">`}`).join('')}
+    <div class="fl">照片（可不填，可多張）</div><label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">選照片或拍照<input type="file" accept="image/*" multiple id="fPhoto" style="display:none"></label><div class="chips" id="fThumbs" style="margin-top:8px"></div>
     <div class="fl">備註（可不填）</div><input class="inp" type="text" id="fNote" placeholder="例如：吃得比平常慢">
     <div class="fl">時間</div><input class="inp" type="datetime-local" id="fTs" value="${localInput(Date.now())}">
     <div class="foot"><button class="ghost" id="fCancel">取消</button><button class="pri" id="fSave">儲存</button></div><p class="status" id="fMsg"></p>`);
 }
 panel.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.rm!==undefined){form.photos.splice(Number(b.dataset.rm),1);return drawThumbs()}
   const chips=b.closest('.chips');
   if(chips&&b.dataset.o!==undefined){const k=chips.dataset.f,o=b.dataset.o;
     if(chips.dataset.t==='one'){const was=form.v[k]===o;form.v[k]=was?undefined:o;chips.querySelectorAll('.pill').forEach(p=>p.classList.toggle('on',!was&&p===b))}
@@ -316,6 +320,9 @@ panel.addEventListener('click',async e=>{
   if(b.id==='cSave')return saveCount(b.dataset.id,b.dataset.mode);
 });
 panel.addEventListener('input',e=>{if(e.target.id==='fTs')form.tsEdited=true});
+panel.addEventListener('change',async e=>{if(e.target.id!=='fPhoto')return;for(const f of [...e.target.files].slice(0,6)){try{form.photos.push(await shrink(f))}catch(_){msg('#fMsg','有一張照片讀不到')}}e.target.value='';drawThumbs()});
+function drawThumbs(){const t=panel.querySelector('#fThumbs');if(!t)return;t.innerHTML=form.photos.map((u,i)=>`<span style="position:relative"><img src="${u}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:10px"><button data-rm="${i}" aria-label="移除" style="position:absolute;top:-8px;right:-8px;width:28px;height:28px;border-radius:50%;border:0;background:var(--ink);color:var(--bg)">×</button></span>`).join('')}
+function shrink(file){return new Promise((res,rej)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{const k=Math.min(1,1280/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',.8))};img.onerror=rej;img.src=url})}
 
 async function saveLog(){
   const v={...form.v};panel.querySelectorAll('[data-in]').forEach(i=>{const f=KINDS[form.kind].f.find(x=>x.k===i.dataset.in);const x=i.value.trim();if(x!=='')v[i.dataset.in]=f.t==='num'?Number(x):x});
@@ -325,7 +332,8 @@ async function saveLog(){
   const doc={kind:form.kind,ts,by:ME,v,note:$('#fNote').value.trim()};
   $('#fSave').disabled=true;
   $('#fSave').textContent='儲存中…';const kn=KINDS[form.kind].n;
-  try{const r=await call('addLog',doc);apply(r.data);close();toast(`已記錄：${kn}，家人都看得到了`,async()=>apply(await call('deleteLog',r.id)))}
+  try{if(form.photos.length){const ids=[];for(let i=0;i<form.photos.length;i++){$('#fSave').textContent=`上傳照片 ${i+1}/${form.photos.length}…`;ids.push(await call('uploadPhoto',form.photos[i]))}doc.v.photos=ids}
+    const r=await call('addLog',doc);apply(r.data);close();toast(`已記錄：${kn}，家人都看得到了`,async()=>apply(await call('deleteLog',r.id)))}
   catch(err){$('#fSave').disabled=false;$('#fSave').textContent='儲存';msg('#fMsg',isPwErr(err)?'家庭密碼不對，請重新進入':'沒有存成功，請檢查網路再試一次')}
 }
 const msg=(s,t)=>{const el=panel.querySelector(s);if(el)el.textContent=t};
@@ -369,6 +377,11 @@ $('#editBoard').addEventListener('click',openBoard);
 $('#addItem').addEventListener('click',()=>openItem(null));
 $('#stock').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.order)setOrder(d.order,true);else if(d.cancel)setOrder(d.cancel,false);else if(d.arrive)openCount(d.arrive,'arrive');else if(d.count)openCount(d.count,'count');else if(d.edit)openItem(d.edit);else if(d.use)useOne(d.use)});
+const photoCache={};
+async function showPhotos(id){const e=logs.find(x=>x.id===id);if(!e)return;const ids=e.v.photos||[];
+  open(`<h3>${esc(KINDS[e.kind]?.n||'')}的照片</h3><p class="status">${esc(dayLabel(dayKey(e.ts)))} ${hm(e.ts)}・${esc(who(e.by))}</p><div id="phs" style="display:grid;gap:10px">${ids.map(()=>'<div class="empty">載入中…</div>').join('')}</div><div class="foot"><button class="ghost" id="sCancel">關閉</button></div>`);
+  ids.forEach(async(pid,i)=>{const box=panel.querySelector('#phs')?.children[i];try{const u=photoCache[pid]||(photoCache[pid]=await call('getPhoto',pid));if(box&&/^data:image\//.test(u)){const im=new Image();im.src=u;im.alt='照片';im.style.cssText='width:100%;border-radius:12px';box.replaceWith(im)}}catch(_){if(box)box.textContent='這張照片載入失敗'}})}
+$('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-photos]');if(b)showPhotos(b.dataset.photos)});
 $('#hist').addEventListener('click',async e=>{const b=e.target.closest('[data-del]');if(!b)return;
   if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='確定？';b.classList.add('danger');return}
   b.disabled=true;try{apply(await call('deleteLog',b.dataset.del));toast('已刪除')}catch(err){toast('刪除失敗')}});
