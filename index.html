@@ -98,8 +98,8 @@ td.hi{color:var(--red);font-weight:900}
 .empty{color:var(--mut);padding:16px;text-align:center;background:var(--soft);border-radius:12px}
 a.buy{color:var(--blue);font-weight:700}
 @media(min-width:700px){.wrap{max-width:none;padding:0 clamp(20px,3vw,48px)}#stock{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-bottom:14px}#stock .item{margin:0}#addItem{max-width:420px}}
-@media(min-width:1000px){.tiles{grid-template-columns:repeat(7,minmax(0,1fr))}.btns{grid-template-columns:repeat(9,minmax(0,1fr))}.alerts{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
-#v-hist.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);column-gap:40px;align-items:start}#v-hist>h2:nth-of-type(1){grid-column:1;grid-row:1}#v-hist>.scroll{grid-column:1;grid-row:2}#v-hist>h2:nth-of-type(2){grid-column:2;grid-row:1}#v-hist>#hist{grid-column:2;grid-row:2}}
+@media(min-width:1000px){.tiles{grid-template-columns:repeat(7,minmax(0,1fr))}.btns{grid-template-columns:repeat(5,minmax(0,1fr))}.alerts{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+#v-hist.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);column-gap:40px;align-items:start}#v-hist>h2:nth-of-type(1){grid-column:1;grid-row:1}#v-hist>.scroll{grid-column:1;grid-row:2}#v-hist>h2:nth-of-type(2){grid-column:2;grid-row:1}#v-hist>#hist{grid-column:2;grid-row:2/span 3}#v-hist>#labWrap{grid-column:1;grid-row:3}#v-hist>#imp{grid-column:1;grid-row:4}}
 @media(prefers-reduced-motion:no-preference){.sheet.on .panel{animation:up .22s ease-out}@keyframes up{from{transform:translateY(40px);opacity:.4}}}
 @media(max-width:600px){table{font-size:15px}.hero{grid-template-columns:minmax(0,1fr) 84px}.cat{width:84px;height:84px}}
 </style>
@@ -131,6 +131,13 @@ a.buy{color:var(--blue);font-weight:700}
 <section class="view" id="v-hist">
   <h2>近 7 天</h2>
   <div class="scroll"><table id="week"></table></div>
+  <div id="labWrap"></div>
+  <details id="imp" style="margin-top:24px"><summary style="cursor:pointer;font-weight:700;min-height:44px">匯入舊紀錄</summary>
+    <p class="status">選擇整理好的紀錄檔（.json），或把檔案內容貼在下面。已經匯入過的會自動跳過。</p>
+    <input type="file" id="impFile" accept=".json,.txt,application/json,text/plain" class="inp">
+    <textarea class="inp" id="impTxt" rows="4" placeholder="或把內容貼在這裡" style="margin-top:8px"></textarea>
+    <button class="pri" id="impGo" style="margin-top:8px">開始匯入</button><p class="status" id="impMsg"></p>
+  </details>
   <h2>每一筆紀錄</h2>
   <div id="hist"></div>
 </section>
@@ -171,16 +178,17 @@ const KINDS={
  mood:{n:'精神',hint:'今天看起來',f:[{k:'lv',l:'精神狀況',t:'one',o:['很好','普通','懶懶的','不舒服']}]},
  weight:{n:'體重',hint:'公斤',f:[{k:'kg',l:'體重（公斤）',t:'num',u:'公斤'}]},
  teeth:{n:'牙齒',hint:'刷牙、牙齦',f:[{k:'act',l:'做了什麼',t:'multi',o:['刷牙','潔牙零食','看牙醫']},{k:'odd',l:'有沒有異常',t:'multi',o:['牙齦紅腫','口臭','牙結石','流口水','牙齒斷掉','吃東西怪怪的']}]},
+ lab:{n:'就醫檢驗',hint:'驗血、報告照片',f:[{k:'what',l:'做了什麼',t:'multi',o:['驗血','快篩','驗尿','X光','超音波','其他']},{k:'clinic',l:'醫院',t:'text'}]},
  med:{n:'吃藥看醫生',hint:'藥名、診所',f:[{k:'what',l:'做了什麼',t:'one',o:['吃藥','看醫生','打疫苗','驅蟲']},{k:'name',l:'藥名或醫院',t:'text'}]}
 };
-const ORDER=['food','water','pee','poop','vomit','mood','weight','teeth','med'];
+const ORDER=['food','water','pee','poop','vomit','mood','weight','teeth','lab','med'];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
 const dayKey=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const hm=ts=>{const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())};
 const WD='日一二三四五六';
-const dayLabel=k=>{const t=dayKey(Date.now()),y=dayKey(Date.now()-864e5);if(k===t)return'今天';if(k===y)return'昨天';const [Y,M,D]=k.split('-').map(Number);const d=new Date(Y,M-1,D);return M+'月'+D+'日（'+WD[d.getDay()]+'）'};
+const dayLabel=k=>{const t=dayKey(Date.now()),y=dayKey(Date.now()-864e5);if(k===t)return'今天';if(k===y)return'昨天';const [Y,M,D]=k.split('-').map(Number);const d=new Date(Y,M-1,D);return (Y!==new Date().getFullYear()?Y+'年':'')+M+'月'+D+'日（'+WD[d.getDay()]+'）'};
 const ago=ts=>{const m=Math.round((Date.now()-ts)/6e4);if(m<1)return'剛剛';if(m<60)return m+' 分鐘前';const h=Math.floor(m/60);if(h<24)return h+' 小時前';return Math.floor(h/24)+' 天前'};
 const localInput=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())};
 
@@ -193,7 +201,8 @@ const call=(fn,...a)=>new Promise((res,rej)=>{busy++;const ok=r=>{busy--;res(r)}
   fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:[PW,...a]})})
    .then(r=>r.json()).then(r=>r.ok?ok(r.data):no(new Error(r.error||'錯誤'))).catch(no)});
 const isPwErr=e=>String(e&&e.message||e).includes('密碼錯誤');
-function apply(d){if(!d)return;logs=d.logs||[];stock=d.stock||[];board=d.board||null;loaded=true;$('#conn').textContent='';renderAll();seedOnce()}
+const NAME2K={};for(const k in KINDS)NAME2K[KINDS[k].n]=k;
+function apply(d){if(!d)return;logs=(d.logs||[]).map(e=>KINDS[e.kind]?e:{...e,kind:NAME2K[e.kind]||e.kind});stock=d.stock||[];board=d.board||null;loaded=true;$('#conn').textContent='';renderAll();seedOnce()}
 let seeding=false;
 async function seedOnce(){if(seeding||ls.get('luna.seed.deworm2'))return;seeding=true;ls.set('luna.seed.deworm2','1');
   const old=stock.find(x=>x.name==='驅蟲藥');
@@ -208,7 +217,7 @@ function summary(e){
   const v=e.v||{},bits=[];
   for(const f of KINDS[e.kind]?.f||[]){const x=v[f.k];if(x===undefined||x===''||x===null||(Array.isArray(x)&&!x.length))continue;
     if(f.t==='step')bits.push(x+' 團');else if(f.t==='num')bits.push(x+' '+f.u);else if(Array.isArray(x))bits.push(x.join('、'));else bits.push(x)}
-  if(e.note)bits.push('「'+e.note+'」');
+  if(e.note&&e.kind!=='lab')bits.push('「'+e.note+'」');
   return bits.join(' · ');
 }
 
@@ -256,7 +265,7 @@ function renderHist(){
   if(!logs.length){$('#hist').innerHTML='<div class="empty">還沒有紀錄</div>';return}
   let out='',cur='';
   for(const e of logs.slice(0,600)){const k=dayKey(e.ts);if(k!==cur){cur=k;out+=`<div class="day">${esc(dayLabel(k))}</div>`}
-    out+=`<div class="ent"><div class="t">${hm(e.ts)}</div><div><b>${esc(KINDS[e.kind]?.n||e.kind)}</b> ${esc(summary(e))}${(e.v?.photos||[]).length?`<button class="ghost" style="margin-top:4px" data-photos="${esc(e.id)}">看照片（${e.v.photos.length}）</button>`:''}<div class="w">${esc(who(e.by))}記錄</div></div>${canWrite?`<button class="x" data-del="${esc(e.id)}">刪除</button>`:''}</div>`}
+    out+=`<div class="ent"><div class="t">${hm(e.ts)}</div><div><b>${esc(KINDS[e.kind]?.n||e.kind)}</b> ${esc(summary(e))}${(e.v?.labs||[]).length?`<button class="ghost" style="margin-top:4px;margin-right:6px" data-labs="${esc(e.id)}">看檢驗數值（${e.v.labs.length} 項）</button>`:''}${(e.v?.photos||[]).length?`<button class="ghost" style="margin-top:4px" data-photos="${esc(e.id)}">看照片（${e.v.photos.length}）</button>`:''}<div class="w">${esc(who(e.by))}記錄</div></div>${canWrite?`<button class="x" data-del="${esc(e.id)}">刪除</button>`:''}</div>`}
   $('#hist').innerHTML=out;
 }
 
@@ -278,7 +287,7 @@ function renderStock(){
     ${url?`<div style="margin-top:6px"><a class="buy" href="${esc(url)}" target="_blank" rel="noopener">前往購買頁面 ↗</a></div>`:''}
     ${canWrite?`<div class="acts">${Number(s.qty)>0||Number(s.every)>0?`<button class="pri" data-use="${esc(s.id)}" style="background:var(--ok)">用完一${esc(s.unit||'個')}</button>`:''}${s.order?`<button class="pri" data-arrive="${esc(s.id)}">到貨了</button><button class="ghost" data-cancel="${esc(s.id)}">取消下單</button>`:`<button class="pri" data-order="${esc(s.id)}">我來下單</button>`}<button class="ghost" data-count="${esc(s.id)}">清點數量</button><button class="ghost" data-edit="${esc(s.id)}">修改</button></div>`:''}</div>`}).join('');
 }
-function renderAll(){renderToday();renderHist();renderStock()}
+function renderAll(){renderToday();renderHist();renderStock();renderLabs()}
 
 $('#btns').innerHTML=ORDER.map(k=>`<button class="big" data-k="${k}">${KINDS[k].n}${KINDS[k].hint?`<small>${KINDS[k].hint}</small>`:''}</button>`).join('');
 
@@ -381,7 +390,26 @@ const photoCache={};
 async function showPhotos(id){const e=logs.find(x=>x.id===id);if(!e)return;const ids=e.v.photos||[];
   open(`<h3>${esc(KINDS[e.kind]?.n||'')}的照片</h3><p class="status">${esc(dayLabel(dayKey(e.ts)))} ${hm(e.ts)}・${esc(who(e.by))}</p><div id="phs" style="display:grid;gap:10px">${ids.map(()=>'<div class="empty">載入中…</div>').join('')}</div><div class="foot"><button class="ghost" id="sCancel">關閉</button></div>`);
   ids.forEach(async(pid,i)=>{const box=panel.querySelector('#phs')?.children[i];try{const u=photoCache[pid]||(photoCache[pid]=await call('getPhoto',pid));if(box&&/^data:image\//.test(u)){const im=new Image();im.src=u;im.alt='照片';im.style.cssText='width:100%;border-radius:12px';box.replaceWith(im)}}catch(_){if(box)box.textContent='這張照片載入失敗'}})}
-$('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-photos]');if(b)showPhotos(b.dataset.photos)});
+$('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-photos]');if(b)showPhotos(b.dataset.photos);const l=e.target.closest('[data-labs]');if(l)showLabs(l.dataset.labs)});
+function showLabs(id){const e=logs.find(x=>x.id===id);if(!e)return;const L=e.v.labs||[];
+  open(`<h3>檢驗數值</h3><p class="status">${esc(dayLabel(dayKey(e.ts)))} ${hm(e.ts)}${e.v.clinic?'・'+esc(e.v.clinic):''}</p><div class="scroll"><table><thead><tr><th>項目</th><th>結果</th><th>參考區間</th></tr></thead><tbody>${L.map(r=>`<tr><td style="white-space:normal">${esc(r[0])}</td><td${r[4]?' class="hi"':''}>${esc(r[1])} ${esc(r[2]||'')}${r[4]?' '+esc(r[4]):''}</td><td>${esc(r[3]||'')}</td></tr>`).join('')}</tbody></table></div>${e.note?`<p class="status" style="white-space:pre-wrap">${esc(e.note)}</p>`:''}<div class="foot"><button class="ghost" id="sCancel">關閉</button></div>`)}
+const TREND=['白血球','嗜中性球 (NEU)','淋巴球 (LYM)','單核球 (MONO)','血球容積比 (HCT)','血紅素 (HGB)','紅血球分布寬度 (RDW)','血小板 (PLT)','球蛋白 (GLOB)'];
+function renderLabs(){const labs=logs.filter(e=>e.kind==='lab'&&(e.v?.labs||[]).length).sort((a,b)=>a.ts-b.ts);
+  if(!labs.length){$('#labWrap').innerHTML='';return}
+  const rows=TREND.filter(n=>labs.some(e=>e.v.labs.some(r=>r[0]===n)));
+  const wts=logs.filter(e=>e.kind==='weight'&&e.v?.kg);
+  const wAt=e=>{const w=wts.find(x=>dayKey(x.ts)===dayKey(e.ts));return w?w.v.kg:''};
+  $('#labWrap').innerHTML=`<h2>檢驗趨勢</h2><p class="status">紅字是報告上標示偏高或偏低的數值。點每一筆紀錄的「看檢驗數值」可以看完整報告。</p><div class="scroll"><table><thead><tr><th>項目</th>${labs.map(e=>`<th>${esc(dayKey(e.ts).slice(2).replace(/-/g,'/'))}</th>`).join('')}</tr></thead><tbody>
+  <tr><td>體重（公斤）</td>${labs.map(e=>`<td>${esc(wAt(e))}</td>`).join('')}</tr>
+  ${rows.map(n=>`<tr><td>${esc(n.replace(/ \(.*\)/,''))}</td>${labs.map(e=>{const r=e.v.labs.find(x=>x[0]===n);return r?`<td${r[4]?' class="hi"':''}>${esc(r[1])}${r[4]?esc(r[4]==='高'?'↑':'↓'):''}</td>`:'<td></td>'}).join('')}</tr>`).join('')}</tbody></table></div>`}
+async function doImport(text){let arr;try{arr=JSON.parse(text)}catch(_){return $('#impMsg').textContent='內容看不懂，請確認是整理好的紀錄檔'}
+  if(!Array.isArray(arr))arr=[arr];arr=arr.filter(x=>x&&KINDS[x.kind]&&typeof x.ts==='number');
+  const todo=arr.filter(x=>!logs.some(e=>e.kind===x.kind&&e.ts===x.ts));
+  if(!todo.length)return $('#impMsg').textContent='沒有新的紀錄要匯入（可能已經匯入過了）';
+  $('#impGo').disabled=true;let n=0;
+  for(const x of todo){$('#impMsg').textContent=`匯入中 ${n+1}/${todo.length}…`;try{const r=await call('addLog',{kind:x.kind,ts:x.ts,by:ME,v:x.v||{},note:String(x.note||'')});apply(r.data);n++}catch(e){$('#impMsg').textContent=`第 ${n+1} 筆失敗，已匯入 ${n} 筆`;$('#impGo').disabled=false;return}}
+  $('#impMsg').textContent=`完成，匯入了 ${n} 筆`;$('#impGo').disabled=false;$('#impTxt').value=''}
+$('#impGo').addEventListener('click',async()=>{const f=$('#impFile').files[0];const t=f?await f.text():$('#impTxt').value.trim();if(!t)return $('#impMsg').textContent='請先選檔案或貼上內容';doImport(t)});
 $('#hist').addEventListener('click',async e=>{const b=e.target.closest('[data-del]');if(!b)return;
   if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='確定？';b.classList.add('danger');return}
   b.disabled=true;try{apply(await call('deleteLog',b.dataset.del));toast('已刪除')}catch(err){toast('刪除失敗')}});

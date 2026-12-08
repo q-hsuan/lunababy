@@ -9,7 +9,7 @@ const TZ = 'Asia/Taipei';
 const LOG_SHEET = '紀錄', STOCK_SHEET = '庫存', SET_SHEET = '設定';
 const LOG_H = ['id', 'ts', '時間', '項目', '誰記錄', '內容', '備註'];
 const STOCK_H = ['id', '名稱', '資料'];
-const KIND_NAME = {food:'吃飯', water:'喝水', pee:'尿尿', poop:'便便', vomit:'嘔吐', mood:'精神', weight:'體重', teeth:'牙齒', med:'吃藥看醫生'};
+const KIND_NAME = {food:'吃飯', water:'喝水', pee:'尿尿', poop:'便便', vomit:'嘔吐', mood:'精神', weight:'體重', teeth:'牙齒', lab:'就醫檢驗', med:'吃藥看醫生'};
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('index')
@@ -59,10 +59,11 @@ function rowsOf_(s) {
 // ---------- 讀取 ----------
 function getAll(pw) {
   check_(pw);
-  const since = Date.now() - 400 * 864e5; // 讀取最近約一年多的紀錄
+  const since = 0; // 讀取全部紀錄
   const logs = rowsOf_(sheet_(LOG_SHEET, LOG_H)).filter(function (r) { return Number(r[1]) >= since; }).map(function (r) {
     let v = {}; try { v = JSON.parse(r[5] || '{}'); } catch (e) {}
-    return {id: String(r[0]), ts: Number(r[1]), kind: String(r[3]), by: String(r[4]), v: v, note: String(r[6] || '')};
+    const kn = String(r[3]), key = Object.keys(KIND_NAME).filter(function (k) { return KIND_NAME[k] === kn; })[0] || kn;
+    return {id: String(r[0]), ts: Number(r[1]), kind: key, by: String(r[4]), v: v, note: String(r[6] || '')};
   }).sort(function (a, b) { return b.ts - a.ts; });
   const stock = rowsOf_(sheet_(STOCK_SHEET, STOCK_H)).map(function (r) {
     let d = {}; try { d = JSON.parse(r[2] || '{}'); } catch (e) {}
