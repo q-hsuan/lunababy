@@ -93,7 +93,7 @@ td.hi{color:var(--red);font-weight:900}
 .step button{width:52px;height:52px;border-radius:50%;border:2px solid var(--line);background:var(--card);font-size:24px;font-weight:900}
 .foot{display:flex;gap:10px;margin-top:20px}.foot .pri{flex:1}
 .toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;display:none;gap:14px;align-items:center;z-index:20;font-weight:700;max-width:92vw}
-.toast.on{display:flex}.toast button{background:none;border:0;color:light-dark(#ffd65c,#2453b8);font-weight:900;min-height:40px;text-decoration:underline}
+.toast.on{display:flex}.toast button{white-space:nowrap;flex:none;background:none;border:0;color:light-dark(#ffd65c,#2453b8);font-weight:900;min-height:40px;text-decoration:underline}
 .status{font-size:14px;color:var(--mut);margin-top:6px}
 .empty{color:var(--mut);padding:16px;text-align:center;background:var(--soft);border-radius:12px}
 a.buy{color:var(--blue);font-weight:700}
@@ -189,7 +189,10 @@ const call=(fn,...a)=>new Promise((res,rej)=>{busy++;const ok=r=>{busy--;res(r)}
   fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:[PW,...a]})})
    .then(r=>r.json()).then(r=>r.ok?ok(r.data):no(new Error(r.error||'錯誤'))).catch(no)});
 const isPwErr=e=>String(e&&e.message||e).includes('密碼錯誤');
-function apply(d){if(!d)return;logs=d.logs||[];stock=d.stock||[];board=d.board||null;loaded=true;$('#conn').textContent='';renderAll()}
+function apply(d){if(!d)return;logs=d.logs||[];stock=d.stock||[];board=d.board||null;loaded=true;$('#conn').textContent='';renderAll();seedOnce()}
+let seeding=false;
+async function seedOnce(){if(seeding||ls.get('luna.seed.deworm')||stock.some(x=>String(x.name).includes('驅蟲')))return;seeding=true;ls.set('luna.seed.deworm','1');
+  try{apply(await call('saveStock',{name:'驅蟲藥',unit:'劑',qty:'',perDay:'',every:30,lastUsed:null,low:30,buyUrl:'',countedAt:Date.now(),order:null,sort:4}))}catch(e){}}
 async function refresh(){if(!PW||busy)return;try{apply(await call('getAll'))}catch(e){if(isPwErr(e))showLogin('密碼好像改了，請重新輸入');else $('#conn').textContent='暫時連不上，稍後會自動再試。'}}
 
 const who=n=>n&&n===ME?'我':(n||'家人');
@@ -225,6 +228,7 @@ function renderToday(){
   if(food.some(e=>e.v?.amt==='沒吃'))al.push('今天有一餐沒吃');
   for(const e of T)if((e.v?.odd||[]).length)al.push(`${KINDS[e.kind].n}異常：${e.v.odd.join('、')}（${hm(e.ts)}）`);
   if(lm&&lm.v?.lv==='不舒服'&&dayKey(lm.ts)===today)al.push('今天精神不太好');
+  for(const s of stock){const nd=nextDue(s);if(nd&&nd-Date.now()<864e5)al.push(`該給 Luna 用${s.name}了（預定 ${md(nd)}）`)}
   for(const s of stock){const d=daysLeft(s);if(d!==null&&d<=(Number(s.low)||5)&&!s.order)al.push(`${s.name} 快用完了（大約剩 ${Math.max(0,Math.floor(d))} 天），還沒有人下單`)}
   if(!al.length&&loaded&&T.length)al.push('今天一切正常');
   $('#alerts').innerHTML=al.map(a=>`<div class="al${a==='今天一切正常'?' good':''}">${esc(a)}</div>`).join('');
@@ -247,19 +251,22 @@ function renderHist(){
   $('#hist').innerHTML=out;
 }
 
-function daysLeft(s){const q=Number(s.qty),p=Number(s.perDay);if(!(q>=0)||!(p>0)||s.qty===''||s.qty==null)return null;return q/p-(Date.now()-(s.countedAt||Date.now()))/864e5}
+const md=ts=>{const d=new Date(ts);return (d.getMonth()+1)+'月'+d.getDate()+'日'};
+const nextDue=s=>Number(s.every)>0&&s.lastUsed?s.lastUsed+Number(s.every)*864e5:null;
+function daysLeft(s){const q=Number(s.qty),p=Number(s.perDay)>0?Number(s.perDay):(Number(s.every)>0?1/Number(s.every):0);if(!(q>=0)||!(p>0)||s.qty===''||s.qty==null)return null;return q/p-(Date.now()-(s.countedAt||Date.now()))/864e5}
 function renderStock(){
   if(!stock.length){$('#stock').innerHTML=`<div class="empty">${loaded?'還沒有品項，按下面新增飼料、罐頭、貓砂等':'讀取中…'}</div>`;return}
   $('#stock').innerHTML=stock.map(s=>{
     const d=daysLeft(s),low=d!==null&&d<=(Number(s.low)||5),pct=d===null?0:Math.max(0,Math.min(100,d/30*100));
     const url=typeof s.buyUrl==='string'&&s.buyUrl.startsWith('https://')?s.buyUrl:'';
-    const qtyTxt=s.qty===''||s.qty==null?'尚未清點':`上次清點 ${s.qty} ${s.unit||''}（${dayLabel(dayKey(s.countedAt||Date.now()))}）`;
+    const qtyTxt=s.qty===''||s.qty==null?'尚未清點':`還有 ${s.qty} ${s.unit||''}（${dayLabel(dayKey(s.countedAt||Date.now()))}更新）`;
+    const nd=nextDue(s),dueTxt=Number(s.every)>0?(s.lastUsed?`上次使用：${md(s.lastUsed)}・下次：${md(nd)}（${nd-Date.now()<0?'已經超過 '+Math.ceil((Date.now()-nd)/864e5)+' 天':'還有 '+Math.ceil((nd-Date.now())/864e5)+' 天'}）`:'還沒有使用紀錄，用的時候按「用完一'+(s.unit||'個')+'」'):'';
     return `<div class="item${low?' low':''}"><div class="name">${esc(s.name)}</div>
-    <div>${esc(qtyTxt)}</div>
+    <div>${esc(qtyTxt)}</div>${dueTxt?`<div style="font-weight:700;margin-top:4px"${nd&&nd-Date.now()<864e5?' class="danger"':''}>${esc(dueTxt)}</div>`:''}
     ${d===null?'<div class="status">填寫數量和每天用量後，會自動推算還能用幾天</div>':`<div class="meter"><i style="width:${pct}%"></i></div><b>${d<=0?'可能已經用完了':'大約還能用 '+Math.floor(d)+' 天'}</b> `}
     ${s.order?`<span class="tag b">${esc(who(s.order.by))}已下單・${esc(dayLabel(dayKey(s.order.ts)))}</span>`:low?'<span class="tag r">該買了</span>':d!==null?'<span class="tag">充足</span>':''}
     ${url?`<div style="margin-top:6px"><a class="buy" href="${esc(url)}" target="_blank" rel="noopener">前往購買頁面 ↗</a></div>`:''}
-    ${canWrite?`<div class="acts">${Number(s.qty)>0?`<button class="pri" data-use="${esc(s.id)}" style="background:var(--ok)">用完一${esc(s.unit||'個')}</button>`:''}${s.order?`<button class="pri" data-arrive="${esc(s.id)}">到貨了</button><button class="ghost" data-cancel="${esc(s.id)}">取消下單</button>`:`<button class="pri" data-order="${esc(s.id)}">我來下單</button>`}<button class="ghost" data-count="${esc(s.id)}">清點數量</button><button class="ghost" data-edit="${esc(s.id)}">修改</button></div>`:''}</div>`}).join('');
+    ${canWrite?`<div class="acts">${Number(s.qty)>0||Number(s.every)>0?`<button class="pri" data-use="${esc(s.id)}" style="background:var(--ok)">用完一${esc(s.unit||'個')}</button>`:''}${s.order?`<button class="pri" data-arrive="${esc(s.id)}">到貨了</button><button class="ghost" data-cancel="${esc(s.id)}">取消下單</button>`:`<button class="pri" data-order="${esc(s.id)}">我來下單</button>`}<button class="ghost" data-count="${esc(s.id)}">清點數量</button><button class="ghost" data-edit="${esc(s.id)}">修改</button></div>`:''}</div>`}).join('');
 }
 function renderAll(){renderToday();renderHist();renderStock()}
 
@@ -318,14 +325,14 @@ const msg=(s,t)=>{const el=panel.querySelector(s);if(el)el.textContent=t};
 function openItem(id){
   const s=id?stock.find(x=>x.id===id):{name:'',qty:'',unit:'包',perDay:'',low:5,buyUrl:''};form={id};
   const fld=(k,l,t,ph)=>`<div class="fl">${l}</div><input class="inp" id="s_${k}" type="${t}" ${t==='number'?'inputmode="decimal" step="any" min="0"':''} value="${esc(s[k]??'')}" placeholder="${esc(ph||'')}">`;
-  open(`<h3>${id?'修改品項':'新增品項'}</h3>${fld('name','名稱','text','例如：乾飼料、主食罐、貓砂')}${fld('qty','現在還有多少','number','例如：3')}${fld('unit','單位','text','包、罐、袋、公斤')}${fld('perDay','每天大約用多少（同單位）','number','例如：一包吃 30 天就填 0.033，罐頭一天 1 罐就填 1')}${fld('low','剩幾天要提醒','number','預設 5')}${fld('buyUrl','購買網址（可不填）','url','https://…')}
+  open(`<h3>${id?'修改品項':'新增品項'}</h3>${fld('name','名稱','text','例如：乾飼料、主食罐、貓砂')}${fld('qty','現在還有多少','number','例如：3')}${fld('unit','單位','text','包、罐、袋、公斤')}${fld('perDay','每天大約用多少（同單位）','number','例如：一包吃 30 天就填 0.033，罐頭一天 1 罐就填 1')}${fld('every','多久用一次（天，像驅蟲藥填 30；一般品項不用填）','number','可不填')}${fld('low','剩幾天要提醒','number','預設 5')}${fld('buyUrl','購買網址（可不填）','url','https://…')}
   <div class="foot"><button class="ghost" id="sCancel">取消</button><button class="pri" id="sSave">儲存</button></div>${id?'<button class="ghost danger" id="sDel" style="margin-top:12px">刪除這個品項</button>':''}<p class="status" id="sMsg"></p>`);
 }
 async function saveItem(){
   const g=k=>$('#s_'+k).value.trim(),name=g('name');if(!name)return msg('#sMsg','請輸入名稱');
   const url=g('buyUrl');if(url&&!url.startsWith('https://'))return msg('#sMsg','網址要用 https:// 開頭');
   const old=form.id?stock.find(x=>x.id===form.id):null;const qty=g('qty')===''?'':Number(g('qty'));
-  const data={name,unit:g('unit'),perDay:g('perDay')===''?'':Number(g('perDay')),low:g('low')===''?5:Number(g('low')),buyUrl:url,qty,
+  const data={name,unit:g('unit'),every:g('every')===''?'':Number(g('every')),lastUsed:old?.lastUsed||null,perDay:g('perDay')===''?'':Number(g('perDay')),low:g('low')===''?5:Number(g('low')),buyUrl:url,qty,
     countedAt:old&&old.qty===qty?(old.countedAt||Date.now()):Date.now(),order:old?.order||null,sort:old?.sort??Date.now()};
   if(form.id)data.id=form.id;$('#sSave').disabled=true;try{apply(await call('saveStock',data));close();toast('已儲存')}catch(e){$('#sSave').disabled=false;msg('#sMsg','沒有存成功，請再試一次')}
 }
@@ -337,8 +344,8 @@ async function saveCount(id,mode){const s=stock.find(x=>x.id===id),n=Number($('#
   let qty=n;if(mode==='arrive'){const d=daysLeft(s);const cur=d!==null?Math.max(0,d*s.perDay):(Number(s.qty)||0);qty=Math.round((cur+n)*100)/100}
   const data={...s};data.qty=qty;data.countedAt=Date.now();if(mode==='arrive')data.order=null;
   try{apply(await call('saveStock',data));close();toast(mode==='arrive'?'已入庫，謝謝！':'已更新數量')}catch(e){msg('#sMsg','沒有存成功')}}
-async function useOne(id){const s=stock.find(x=>x.id===id);if(!s)return;const prev={...s};const data={...s};data.qty=Math.max(0,Math.round((Number(s.qty)-1)*100)/100);data.countedAt=Date.now();
-  try{apply(await call('saveStock',data));toast(`${s.name}：已扣掉 1 ${s.unit||''}，還有 ${data.qty} ${s.unit||''}`,async()=>apply(await call('saveStock',prev)))}catch(e){toast('沒有存成功')}}
+async function useOne(id){const s=stock.find(x=>x.id===id);if(!s)return;const prev={...s};const data={...s};data.qty=s.qty===''||s.qty==null?'':Math.max(0,Math.round((Number(s.qty)-1)*100)/100);data.countedAt=Date.now();if(Number(s.every)>0)data.lastUsed=Date.now();
+  try{apply(await call('saveStock',data));if(Number(s.every)>0){try{const r=await call('addLog',{kind:'med',ts:Date.now(),by:ME,v:{what:s.name.includes('驅蟲')?'驅蟲':'吃藥',name:s.name},note:''});apply(r.data)}catch(_){}}toast(data.qty===''?`已記錄今天用了${s.name}`:`${s.name}：已扣掉 1 ${s.unit||''}，還有 ${data.qty} ${s.unit||''}`,async()=>apply(await call('saveStock',prev)))}catch(e){toast('沒有存成功')}}
 async function setOrder(id,on){const s=stock.find(x=>x.id===id);const data={...s};data.order=on?{by:ME,ts:Date.now()}:null;
   try{apply(await call('saveStock',data));toast(on?'已登記由你下單，其他家人會看到':'已取消下單')}catch(e){toast('沒有存成功')}}
 
