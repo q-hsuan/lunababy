@@ -97,6 +97,7 @@ td.hi{color:var(--red);font-weight:900}
 .status{font-size:14px;color:var(--mut);margin-top:6px}
 .empty{color:var(--mut);padding:16px;text-align:center;background:var(--soft);border-radius:12px}
 a.buy{color:var(--blue);font-weight:700}
+.fig{position:relative;height:280px;overflow:hidden}.fig>svg{position:absolute;inset:0;width:100%;height:100%;display:block}#bigFig{height:300px}
 @media(min-width:700px){.wrap{max-width:none;padding:0 clamp(20px,3vw,48px)}#stock{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-bottom:14px}#stock .item{margin:0}#addItem{max-width:420px}}
 @media(min-width:1000px){.tiles{grid-template-columns:repeat(7,minmax(0,1fr))}.btns{grid-template-columns:repeat(5,minmax(0,1fr))}.alerts{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
 #v-hist.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);column-gap:40px;align-items:start}}
@@ -135,7 +136,7 @@ a.buy{color:var(--blue);font-weight:700}
   <div id="trendWrap"><h2>趨勢圖</h2>
     <div class="chips" id="trendTabs"><button class="pill on" data-tr="weight">體重</button><button class="pill" data-tr="food">每天吃飯次數</button><button class="pill" data-tr="vomit">每天嘔吐次數</button><button class="pill" data-tr="lab">驗血指標</button></div>
     <select class="inp" id="labSel" style="display:none;max-width:340px;margin-top:10px" aria-label="驗血指標"></select>
-    <div class="fig" id="trendFig" style="min-height:280px;margin-top:10px"></div><p class="status" id="trendNote"></p></div>
+    <div class="fig" id="trendFig" style="margin-top:10px"></div><p class="status" id="trendNote"></p></div>
   <div id="labWrap"></div>
   <details id="imp" style="margin-top:24px"><summary style="cursor:pointer;font-weight:700;min-height:44px">匯入舊紀錄</summary>
     <p class="status">選擇整理好的紀錄檔（.json），或把檔案內容貼在下面。已經匯入過的會自動跳過。</p>
@@ -336,7 +337,7 @@ function drawTrend(){const f=$('#trendFig');if(!f)return;
 const trendRO=new ResizeObserver(()=>drawTrend());trendRO.observe($('#trendFig'));
 $('#trendTabs').addEventListener('click',e=>{const b=e.target.closest('[data-tr]');if(!b)return;trendKind=b.dataset.tr;document.querySelectorAll('#trendTabs .pill').forEach(x=>x.classList.toggle('on',x===b));drawTrend()});
 $('#labSel').addEventListener('change',drawTrend);
-function openBig(){open(`<h3>體重走勢</h3><div class="fig" id="bigFig" style="min-height:300px"></div><p class="status" id="bigNote"></p><div class="foot"><button class="ghost" id="sCancel">關閉</button></div>`);
+function openBig(){open(`<h3>體重走勢</h3><div class="fig" id="bigFig"></div><p class="status" id="bigNote"></p><div class="foot"><button class="ghost" id="sCancel">關閉</button></div>`);
   requestAnimationFrame(()=>{const f=panel.querySelector('#bigFig');if(!f)return;const sp=trendSpec('weight');f.innerHTML=chartSVG(f.clientWidth,f.clientHeight,sp.pts,sp.o);panel.querySelector('#bigNote').textContent=sp.note})}
 $('#tiles').addEventListener('click',e=>{if(e.target.closest('[data-big]'))openBig()});
 $('#tiles').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest('[data-big]')){e.preventDefault();openBig()}});
