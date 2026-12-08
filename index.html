@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Luna 照護日記</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Luna">
+<meta name="theme-color" content="#ffd65c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 溫暖、清楚、像家裡冰箱上的照護便條，長輩一眼看懂
+   IDEA: 貓咪的「每日照護卡」：今天的狀況卡在最上面，下面是大按鈕記一筆
+   PICTURE: 黃色頂帶裡的貓咪剪影＋今天的六格狀況卡，就是這頁的主角
+   COLOUR and TYPE: 蛋黃黃為主、墨黑字、藍色輔助、紅色只給警示；Noto Sans TC，字放大
+   LAYOUT: 單欄手機優先，底部三個大分頁；寬螢幕時狀況卡三欄、按鈕四欄 */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#14120e);--ink:light-dark(#1d1b16,#f4efe2);--mut:light-dark(#6b6559,#b3ab9a);
+--yolk:light-dark(#ffd65c,#3a300f);--yolkInk:light-dark(#1d1b16,#ffd65c);--card:light-dark(#fff,#1e1b15);
+--line:light-dark(#e8e2d4,#3a352b);--soft:light-dark(#f7f4ec,#1b1913);--blue:light-dark(#2453b8,#8fb0ff);
+--blueBg:light-dark(#e8eefc,#1d2640);--red:light-dark(#c62828,#ff8a80);--redBg:light-dark(#fdecea,#3a1b19);
+--ok:light-dark(#1f6f4f,#7fd6ad);--okBg:light-dark(#e7f5ee,#15302a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:880px;margin:0 auto;padding:0 max(4vw,14px)}
+header.top{background:var(--yolk);color:var(--yolkInk);padding:calc(22px + env(safe-area-inset-top)) 0 26px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:12px;align-items:center}
+h1{font-size:clamp(30px,6vw,44px);line-height:1.08;margin:0;font-weight:900;text-wrap:balance}
+.sub{margin:8px 0 0;font-size:16px}
+.cat{width:112px;height:112px}
+h2{font-size:22px;margin:28px 0 12px;font-weight:900}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:-14px}
+@media(min-width:640px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.tile{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px 14px}
+.tile .k{font-size:15px;color:var(--mut);font-weight:700}
+.tile .v{font-size:28px;font-weight:900;line-height:1.2;white-space:nowrap}
+.tile .d{font-size:14px;color:var(--mut)}
+.tile.warn{border-color:var(--red);background:var(--redBg)}.tile.warn .v{color:var(--red)}
+.alerts{display:grid;gap:8px;margin-top:14px}
+.al{padding:12px 14px;border-radius:12px;font-weight:700;background:var(--redBg);color:var(--red)}
+.al.good{background:var(--okBg);color:var(--ok)}
+.board{background:var(--soft);border-radius:14px;padding:14px;margin-top:14px;border:2px dashed var(--line)}
+.board p{margin:4px 0 0;white-space:pre-wrap;font-size:18px}
+.board .row{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:640px){.btns{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.big{min-height:76px;border-radius:16px;border:2px solid var(--line);background:var(--card);font-size:20px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px}
+.big small{font-size:13px;font-weight:500;color:var(--mut)}
+.big:active{transform:scale(.97)}
+.pill{min-height:44px;padding:8px 16px;border-radius:999px;border:2px solid var(--line);background:var(--card);font-weight:700}
+.pill.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pri{min-height:52px;padding:10px 20px;border-radius:14px;border:0;background:var(--blue);color:#fff;font-weight:900;font-size:18px}
+.ghost{min-height:44px;padding:8px 14px;border-radius:12px;border:2px solid var(--line);background:transparent;font-weight:700}
+.danger{color:var(--red)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:2px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{min-height:64px;border:0;background:none;font-size:18px;font-weight:700;color:var(--mut)}
+nav.tabs button.on{color:var(--ink);box-shadow:inset 0 4px 0 var(--ink)}
+.view{display:none}.view.on{display:block}
+.item{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.item.low{border-color:var(--red)}
+.item .name{font-size:20px;font-weight:900}
+.meter{height:12px;border-radius:6px;background:var(--soft);overflow:hidden;margin:8px 0}
+.meter i{display:block;height:100%;background:var(--ok)}
+.item.low .meter i{background:var(--red)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:14px;font-weight:700;background:var(--okBg);color:var(--ok)}
+.tag.r{background:var(--redBg);color:var(--red)}.tag.b{background:var(--blueBg);color:var(--blue)}
+.day{font-weight:900;margin:20px 0 6px;font-size:18px}
+.ent{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:start}
+.ent .t{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ent .w{color:var(--mut);font-size:14px}
+.ent .x{border:0;background:none;color:var(--mut);min-height:44px;padding:0 6px;font-size:14px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:14px;color:var(--mut)}
+td.hi{color:var(--red);font-weight:900}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.sheet.on{display:flex}
+.panel{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:20px max(4vw,16px) calc(20px + env(safe-area-inset-bottom))}
+.panel h3{margin:0 0 10px;font-size:24px;font-weight:900}
+.fl{margin:14px 0 6px;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.inp{width:100%;min-height:48px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-size:17px}
+.step{display:flex;align-items:center;gap:10px}.step b{font-size:28px;min-width:2ch;text-align:center}
+.step button{width:52px;height:52px;border-radius:50%;border:2px solid var(--line);background:var(--card);font-size:24px;font-weight:900}
+.foot{display:flex;gap:10px;margin-top:20px}.foot .pri{flex:1}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;display:none;gap:14px;align-items:center;z-index:20;font-weight:700;max-width:92vw}
+.toast.on{display:flex}.toast button{background:none;border:0;color:light-dark(#ffd65c,#2453b8);font-weight:900;min-height:40px;text-decoration:underline}
+.status{font-size:14px;color:var(--mut);margin-top:6px}
+.empty{color:var(--mut);padding:16px;text-align:center;background:var(--soft);border-radius:12px}
+a.buy{color:var(--blue);font-weight:700}
+@media(prefers-reduced-motion:no-preference){.sheet.on .panel{animation:up .22s ease-out}@keyframes up{from{transform:translateY(40px);opacity:.4}}}
+@media(max-width:600px){table{font-size:15px}.hero{grid-template-columns:minmax(0,1fr) 84px}.cat{width:84px;height:84px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap hero">
+  <div><h1 id="title">Luna 今天好嗎？</h1><p class="sub" id="lastUp">正在讀取家人的紀錄…</p></div>
+  <svg class="cat" viewBox="0 0 120 120" aria-hidden="true">
+    <ellipse cx="62" cy="108" rx="40" ry="7" fill="currentColor" opacity=".12"/>
+    <path d="M30 106c-6-26 4-52 30-56 26 4 36 30 30 56z" fill="currentColor"/>
+    <path d="M88 100c14 2 20-8 16-18" stroke="currentColor" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <circle cx="60" cy="40" r="24" fill="currentColor"/>
+    <path d="M40 30l-4-22 18 12zM80 30l4-22-18 12z" fill="currentColor"/>
+    <ellipse cx="51" cy="40" rx="3.5" ry="5" fill="var(--yolk)"/><ellipse cx="69" cy="40" rx="3.5" ry="5" fill="var(--yolk)"/>
+    <path d="M57 49l3 3 3-3" stroke="var(--yolk)" stroke-width="2" fill="none" stroke-linecap="round"/>
+  </svg>
+</div></header>
+
+<main class="wrap">
+<section class="view on" id="v-today">
+  <div class="tiles" id="tiles"></div>
+  <div class="alerts" id="alerts"></div>
+  <div class="board"><div class="row"><b>家人交代事項</b><button class="ghost" id="editBoard">修改</button></div><p id="boardTxt">（還沒有交代事項）</p><div class="status" id="boardBy"></div></div>
+  <h2>記一筆</h2>
+  <div class="btns" id="btns"></div>
+  <p class="status" id="conn"></p>
+  <p class="status">目前是 <b id="meName"></b> 在記錄。<button class="ghost" id="switchMe">換人</button></p>
+</section>
+
+<section class="view" id="v-stock">
+  <h2>庫存與訂購</h2>
+  <p class="status">「大約還能用幾天」是用上次清點的數量和每天用量推算的。誰下單了就按「我來下單」，其他家人就不會重複買。</p>
+  <div id="stock"></div>
+  <button class="pri" id="addItem" style="width:100%">＋ 新增品項</button>
+</section>
+
+<section class="view" id="v-hist">
+  <h2>近 7 天</h2>
+  <div class="scroll"><table id="week"></table></div>
+  <h2>每一筆紀錄</h2>
+  <div id="hist"></div>
+</section>
+</main>
+
+<nav class="tabs" aria-label="分頁">
+  <button data-v="today" class="on">今天</button>
+  <button data-v="stock">庫存</button>
+  <button data-v="hist">紀錄</button>
+</nav>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
+<div class="sheet on" id="login" role="dialog" aria-modal="true"><div class="panel">
+  <h3>歡迎來看 Luna</h3>
+  <div class="fl">你是誰？</div>
+  <div class="chips" id="whoChips"></div>
+  <input class="inp" id="whoIn" type="text" placeholder="或自己輸入稱呼" style="margin-top:8px">
+  <div class="fl">家庭密碼</div>
+  <input class="inp" id="pwIn" type="password" autocomplete="current-password">
+  <div class="foot"><button class="pri" id="loginGo">進入</button></div>
+  <p class="status" id="loginMsg"></p>
+</div></div>
+<div class="toast" id="toast"><span id="toastTxt"></span><button id="undo">復原</button></div>
+
+<script>
+// ===== 放到 GitHub Pages 時，把下面換成你的 Apps Script 網頁應用程式網址 =====
+const API_URL='請貼上 Apps Script 網址';
+// =====================================================================
+</script>
+<script>
+{
+const KINDS={
+ food:{n:'吃飯',hint:'乾糧、罐頭、零食',f:[{k:'type',l:'吃了什麼',t:'one',o:['乾糧','濕食罐頭','零食','鮮食']},{k:'amt',l:'吃了多少',t:'one',o:['吃光','吃一半','吃一點','沒吃']},{k:'g',l:'份量（克，可不填）',t:'num',u:'克'}]},
+ water:{n:'喝水',hint:'',f:[{k:'amt',l:'喝了多少',t:'one',o:['很多','正常','很少']}]},
+ pee:{n:'尿尿',hint:'貓砂團數',f:[{k:'n',l:'幾團',t:'step',d:1},{k:'size',l:'大小',t:'one',o:['大','中','小']},{k:'odd',l:'有沒有異常',t:'multi',o:['有血色','一直跑砂盆','尿不出來']}]},
+ poop:{n:'便便',hint:'形狀、顏色',f:[{k:'shape',l:'形狀',t:'one',o:['正常成形','偏軟','拉肚子','偏硬顆粒']},{k:'odd',l:'有沒有異常',t:'multi',o:['有血','有黏液','有毛球','顏色怪']}]},
+ vomit:{n:'嘔吐',hint:'吐了什麼',f:[{k:'what',l:'吐出什麼',t:'one',o:['毛球','食物','黃水或液體','其他']}]},
+ mood:{n:'精神',hint:'今天看起來',f:[{k:'lv',l:'精神狀況',t:'one',o:['很好','普通','懶懶的','不舒服']}]},
+ weight:{n:'體重',hint:'公斤',f:[{k:'kg',l:'體重（公斤）',t:'num',u:'公斤'}]},
+ med:{n:'吃藥看醫生',hint:'藥名、診所',f:[{k:'what',l:'做了什麼',t:'one',o:['吃藥','看醫生','打疫苗','驅蟲']},{k:'name',l:'藥名或醫院',t:'text'}]}
+};
+const ORDER=['food','water','pee','poop','vomit','mood','weight','med'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dayKey=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const hm=ts=>{const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const WD='日一二三四五六';
+const dayLabel=k=>{const t=dayKey(Date.now()),y=dayKey(Date.now()-864e5);if(k===t)return'今天';if(k===y)return'昨天';const [Y,M,D]=k.split('-').map(Number);const d=new Date(Y,M-1,D);return M+'月'+D+'日（'+WD[d.getDay()]+'）'};
+const ago=ts=>{const m=Math.round((Date.now()-ts)/6e4);if(m<1)return'剛剛';if(m<60)return m+' 分鐘前';const h=Math.floor(m/60);if(h<24)return h+' 小時前';return Math.floor(h/24)+' 天前'};
+const localInput=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())};
+
+let PW='',ME='',canWrite=true,logs=[],stock=[],board=null,loaded=false,busy=0;
+const ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const GAS=!!(window.google&&google.script&&google.script.run);
+const call=(fn,...a)=>new Promise((res,rej)=>{busy++;const ok=r=>{busy--;res(r)},no=e=>{busy--;rej(e)};
+  if(GAS)return google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](PW,...a);
+  if(!API_URL||API_URL.includes('請貼上'))return no(new Error('還沒設定 API_URL'));
+  fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:[PW,...a]})})
+   .then(r=>r.json()).then(r=>r.ok?ok(r.data):no(new Error(r.error||'錯誤'))).catch(no)});
+const isPwErr=e=>String(e&&e.message||e).includes('密碼錯誤');
+function apply(d){if(!d)return;logs=d.logs||[];stock=d.stock||[];board=d.board||null;loaded=true;$('#conn').textContent='';renderAll()}
+async function refresh(){if(!PW||busy)return;try{apply(await call('getAll'))}catch(e){if(isPwErr(e))showLogin('密碼好像改了，請重新輸入');else $('#conn').textContent='暫時連不上，稍後會自動再試。'}}
+
+const who=n=>n&&n===ME?'我':(n||'家人');
+
+function summary(e){
+  const v=e.v||{},bits=[];
+  for(const f of KINDS[e.kind]?.f||[]){const x=v[f.k];if(x===undefined||x===''||x===null||(Array.isArray(x)&&!x.length))continue;
+    if(f.t==='step')bits.push(x+' 團');else if(f.t==='num')bits.push(x+' '+f.u);else if(Array.isArray(x))bits.push(x.join('、'));else bits.push(x)}
+  if(e.note)bits.push('「'+e.note+'」');
+  return bits.join(' · ');
+}
+
+function renderToday(){
+  const today=dayKey(Date.now()),T=logs.filter(e=>dayKey(e.ts)===today);
+  const of=k=>T.filter(e=>e.kind===k),last=k=>logs.find(e=>e.kind===k);
+  const food=of('food'),pee=of('pee'),poop=of('poop'),vom=of('vomit');
+  const peeN=pee.reduce((a,e)=>a+(Number(e.v?.n)||0),0);
+  const lp=last('poop'),lm=last('mood'),ws=logs.filter(e=>e.kind==='weight'&&e.v?.kg);
+  const lw=ws[0],pw=ws[1];
+  const poopH=lp?(Date.now()-lp.ts)/36e5:null;
+  const tiles=[
+    {k:'吃飯',v:food.length+' 次',d:food[0]?'最後：'+(food[0].v?.amt||'')+' '+hm(food[0].ts):'今天還沒記錄',w:food.some(e=>e.v?.amt==='沒吃')},
+    {k:'喝水',v:of('water').length+' 次',d:of('water')[0]?'最後 '+hm(of('water')[0].ts):'今天還沒記錄'},
+    {k:'尿尿',v:peeN+' 團',d:pee.length?'清了 '+pee.length+' 次砂盆':'今天還沒記錄',w:pee.some(e=>(e.v?.odd||[]).length)},
+    {k:'便便',v:poop.length+' 次',d:lp?'上次 '+ago(lp.ts)+'・'+(lp.v?.shape||''):'還沒有紀錄',w:poop.some(e=>e.v?.shape==='拉肚子'||(e.v?.odd||[]).length)||(poopH!==null&&poopH>48)},
+    {k:'精神',v:lm?lm.v?.lv||'—':'—',d:lm?ago(lm.ts)+'記錄':'還沒有紀錄',w:lm&&lm.v?.lv==='不舒服'},
+    {k:'體重',v:lw?lw.v.kg+' 公斤':'—',d:lw?(pw?((lw.v.kg-pw.v.kg>=0?'比上次 +':'比上次 ')+(lw.v.kg-pw.v.kg).toFixed(2)):'第一次記錄')+'・'+dayLabel(dayKey(lw.ts)):'還沒有紀錄'}
+  ];
+  $('#tiles').innerHTML=tiles.map(t=>`<div class="tile${t.w?' warn':''}"><div class="k">${esc(t.k)}</div><div class="v">${esc(t.v)}</div><div class="d">${esc(t.d)}</div></div>`).join('');
+  const al=[];
+  if(vom.length)al.push(`今天吐了 ${vom.length} 次${vom.length>=2?'，建議多留意或問獸醫':''}`);
+  if(poopH!==null&&poopH>48)al.push(`已經 ${Math.floor(poopH/24)} 天沒有便便紀錄了`);
+  if(food.some(e=>e.v?.amt==='沒吃'))al.push('今天有一餐沒吃');
+  for(const e of T)if((e.v?.odd||[]).length)al.push(`${KINDS[e.kind].n}異常：${e.v.odd.join('、')}（${hm(e.ts)}）`);
+  if(lm&&lm.v?.lv==='不舒服'&&dayKey(lm.ts)===today)al.push('今天精神不太好');
+  for(const s of stock){const d=daysLeft(s);if(d!==null&&d<=(Number(s.low)||5)&&!s.order)al.push(`${s.name} 快用完了（大約剩 ${Math.max(0,Math.floor(d))} 天），還沒有人下單`)}
+  if(!al.length&&loaded&&T.length)al.push('今天一切正常');
+  $('#alerts').innerHTML=al.map(a=>`<div class="al${a==='今天一切正常'?' good':''}">${esc(a)}</div>`).join('');
+  const L=logs[0];
+  $('#lastUp').textContent=!loaded?'正在讀取家人的紀錄…':L?`最後更新：${ago(L.ts)}・${who(L.by)}記錄了${KINDS[L.kind]?.n||''}`:'還沒有任何紀錄，按下面的大按鈕記第一筆吧';
+  $('#boardTxt').textContent=board?.text||'（還沒有交代事項）';
+  $('#boardBy').textContent=board?.ts?`${who(board.by)}・${ago(board.ts)}更新`:'';
+}
+
+function renderHist(){
+  const days=[];for(let i=0;i<7;i++)days.push(dayKey(Date.now()-i*864e5));
+  const row=k=>{const T=logs.filter(e=>dayKey(e.ts)===k),c=x=>T.filter(e=>e.kind===x);
+    const pee=c('pee').reduce((a,e)=>a+(Number(e.v?.n)||0),0),v=c('vomit').length,bad=c('poop').filter(e=>e.v?.shape&&e.v.shape!=='正常成形').length;
+    return `<tr><td>${esc(dayLabel(k))}</td><td>${c('food').length}</td><td>${c('water').length}</td><td>${pee}</td><td${bad?' class="hi"':''}>${c('poop').length}${bad?'（'+bad+' 次異常）':''}</td><td${v?' class="hi"':''}>${v}</td></tr>`};
+  $('#week').innerHTML='<thead><tr><th>日期</th><th>吃飯</th><th>喝水</th><th>尿（團）</th><th>便便</th><th>嘔吐</th></tr></thead><tbody>'+days.map(row).join('')+'</tbody>';
+  if(!logs.length){$('#hist').innerHTML='<div class="empty">還沒有紀錄</div>';return}
+  let out='',cur='';
+  for(const e of logs.slice(0,200)){const k=dayKey(e.ts);if(k!==cur){cur=k;out+=`<div class="day">${esc(dayLabel(k))}</div>`}
+    out+=`<div class="ent"><div class="t">${hm(e.ts)}</div><div><b>${esc(KINDS[e.kind]?.n||e.kind)}</b> ${esc(summary(e))}<div class="w">${esc(who(e.by))}記錄</div></div>${canWrite?`<button class="x" data-del="${esc(e.id)}">刪除</button>`:''}</div>`}
+  $('#hist').innerHTML=out;
+}
+
+function daysLeft(s){const q=Number(s.qty),p=Number(s.perDay);if(!(q>=0)||!(p>0)||s.qty===''||s.qty==null)return null;return q/p-(Date.now()-(s.countedAt||Date.now()))/864e5}
+function renderStock(){
+  if(!stock.length){$('#stock').innerHTML=`<div class="empty">${loaded?'還沒有品項，按下面新增飼料、罐頭、貓砂等':'讀取中…'}</div>`;return}
+  $('#stock').innerHTML=stock.map(s=>{
+    const d=daysLeft(s),low=d!==null&&d<=(Number(s.low)||5),pct=d===null?0:Math.max(0,Math.min(100,d/30*100));
+    const url=typeof s.buyUrl==='string'&&s.buyUrl.startsWith('https://')?s.buyUrl:'';
+    const qtyTxt=s.qty===''||s.qty==null?'尚未清點':`上次清點 ${s.qty} ${s.unit||''}（${dayLabel(dayKey(s.countedAt||Date.now()))}）`;
+    return `<div class="item${low?' low':''}"><div class="name">${esc(s.name)}</div>
+    <div>${esc(qtyTxt)}</div>
+    ${d===null?'<div class="status">填寫數量和每天用量後，會自動推算還能用幾天</div>':`<div class="meter"><i style="width:${pct}%"></i></div><b>${d<=0?'可能已經用完了':'大約還能用 '+Math.floor(d)+' 天'}</b> `}
+    ${s.order?`<span class="tag b">${esc(who(s.order.by))}已下單・${esc(dayLabel(dayKey(s.order.ts)))}</span>`:low?'<span class="tag r">該買了</span>':d!==null?'<span class="tag">充足</span>':''}
+    ${url?`<div style="margin-top:6px"><a class="buy" href="${esc(url)}" target="_blank" rel="noopener">前往購買頁面 ↗</a></div>`:''}
+    ${canWrite?`<div class="acts">${s.order?`<button class="pri" data-arrive="${esc(s.id)}">到貨了</button><button class="ghost" data-cancel="${esc(s.id)}">取消下單</button>`:`<button class="pri" data-order="${esc(s.id)}">我來下單</button>`}<button class="ghost" data-count="${esc(s.id)}">清點數量</button><button class="ghost" data-edit="${esc(s.id)}">修改</button></div>`:''}</div>`}).join('');
+}
+function renderAll(){renderToday();renderHist();renderStock()}
+
+$('#btns').innerHTML=ORDER.map(k=>`<button class="big" data-k="${k}">${KINDS[k].n}${KINDS[k].hint?`<small>${KINDS[k].hint}</small>`:''}</button>`).join('');
+
+// ---------- sheet ----------
+let form={};
+const sheet=$('#sheet'),panel=$('#panel');
+function open(html){panel.innerHTML=html;sheet.classList.add('on');setTimeout(()=>panel.querySelector('button,input')?.focus(),50)}
+function close(){sheet.classList.remove('on');panel.innerHTML=''}
+sheet.addEventListener('click',e=>{if(e.target===sheet)close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.classList.contains('on'))close()});
+
+function openLog(kind){
+  const K=KINDS[kind];form={kind,v:{},tsEdited:false};
+  for(const f of K.f){if(f.t==='step')form.v[f.k]=f.d;if(f.t==='multi')form.v[f.k]=[]}
+  const lastW=kind==='weight'?logs.find(e=>e.kind==='weight')?.v?.kg:'';
+  open(`<h3>記錄：${K.n}</h3>${K.f.map(f=>`<div class="fl">${f.l}</div>${
+    f.t==='one'||f.t==='multi'?`<div class="chips" data-f="${f.k}" data-t="${f.t}">${f.o.map(o=>`<button class="pill" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>`:
+    f.t==='step'?`<div class="step" data-f="${f.k}"><button data-s="-1" aria-label="減少">−</button><b>${f.d}</b><button data-s="1" aria-label="增加">＋</button></div>`:
+    f.t==='num'?`<input class="inp" type="number" inputmode="decimal" step="any" min="0" data-in="${f.k}" placeholder="${lastW?'上次 '+esc(lastW):''}">`:
+    `<input class="inp" type="text" data-in="${f.k}">`}`).join('')}
+    <div class="fl">備註（可不填）</div><input class="inp" type="text" id="fNote" placeholder="例如：吃得比平常慢">
+    <div class="fl">時間</div><input class="inp" type="datetime-local" id="fTs" value="${localInput(Date.now())}">
+    <div class="foot"><button class="ghost" id="fCancel">取消</button><button class="pri" id="fSave">儲存</button></div><p class="status" id="fMsg"></p>`);
+}
+panel.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const chips=b.closest('.chips');
+  if(chips&&b.dataset.o!==undefined){const k=chips.dataset.f,o=b.dataset.o;
+    if(chips.dataset.t==='one'){const was=form.v[k]===o;form.v[k]=was?undefined:o;chips.querySelectorAll('.pill').forEach(p=>p.classList.toggle('on',!was&&p===b))}
+    else{const a=form.v[k]||[];const i=a.indexOf(o);i>=0?a.splice(i,1):a.push(o);form.v[k]=a;b.classList.toggle('on',i<0)}return}
+  const st=b.closest('.step');if(st){const k=st.dataset.f;form.v[k]=Math.max(0,(form.v[k]||0)+Number(b.dataset.s));st.querySelector('b').textContent=form.v[k];return}
+  if(b.id==='fCancel'||b.id==='sCancel')return close();
+  if(b.id==='fSave')return saveLog();
+  if(b.id==='sSave')return saveItem();
+  if(b.id==='sDel')return delItem(b);
+  if(b.id==='bSave')return saveBoard();
+  if(b.id==='cSave')return saveCount(b.dataset.id,b.dataset.mode);
+});
+panel.addEventListener('input',e=>{if(e.target.id==='fTs')form.tsEdited=true});
+
+async function saveLog(){
+  const v={...form.v};panel.querySelectorAll('[data-in]').forEach(i=>{const f=KINDS[form.kind].f.find(x=>x.k===i.dataset.in);const x=i.value.trim();if(x!=='')v[i.dataset.in]=f.t==='num'?Number(x):x});
+  for(const k in v)if(v[k]===undefined)delete v[k];
+  if(form.kind==='weight'&&!(v.kg>0))return msg('#fMsg','請輸入體重');
+  const tsIn=$('#fTs').value,ts=form.tsEdited&&tsIn?new Date(tsIn).getTime():Date.now();
+  const doc={kind:form.kind,ts,by:ME,v,note:$('#fNote').value.trim()};
+  $('#fSave').disabled=true;
+  $('#fSave').textContent='儲存中…';const kn=KINDS[form.kind].n;
+  try{const r=await call('addLog',doc);apply(r.data);close();toast(`已記錄：${kn}，家人都看得到了`,async()=>apply(await call('deleteLog',r.id)))}
+  catch(err){$('#fSave').disabled=false;$('#fSave').textContent='儲存';msg('#fMsg',isPwErr(err)?'家庭密碼不對，請重新進入':'沒有存成功，請檢查網路再試一次')}
+}
+const msg=(s,t)=>{const el=panel.querySelector(s);if(el)el.textContent=t};
+
+function openItem(id){
+  const s=id?stock.find(x=>x.id===id):{name:'',qty:'',unit:'包',perDay:'',low:5,buyUrl:''};form={id};
+  const fld=(k,l,t,ph)=>`<div class="fl">${l}</div><input class="inp" id="s_${k}" type="${t}" ${t==='number'?'inputmode="decimal" step="any" min="0"':''} value="${esc(s[k]??'')}" placeholder="${esc(ph||'')}">`;
+  open(`<h3>${id?'修改品項':'新增品項'}</h3>${fld('name','名稱','text','例如：乾飼料、主食罐、貓砂')}${fld('qty','現在還有多少','number','例如：3')}${fld('unit','單位','text','包、罐、袋、公斤')}${fld('perDay','每天大約用多少（同單位）','number','例如：一包吃 30 天就填 0.033，罐頭一天 1 罐就填 1')}${fld('low','剩幾天要提醒','number','預設 5')}${fld('buyUrl','購買網址（可不填）','url','https://…')}
+  <div class="foot"><button class="ghost" id="sCancel">取消</button><button class="pri" id="sSave">儲存</button></div>${id?'<button class="ghost danger" id="sDel" style="margin-top:12px">刪除這個品項</button>':''}<p class="status" id="sMsg"></p>`);
+}
+async function saveItem(){
+  const g=k=>$('#s_'+k).value.trim(),name=g('name');if(!name)return msg('#sMsg','請輸入名稱');
+  const url=g('buyUrl');if(url&&!url.startsWith('https://'))return msg('#sMsg','網址要用 https:// 開頭');
+  const old=form.id?stock.find(x=>x.id===form.id):null;const qty=g('qty')===''?'':Number(g('qty'));
+  const data={name,unit:g('unit'),perDay:g('perDay')===''?'':Number(g('perDay')),low:g('low')===''?5:Number(g('low')),buyUrl:url,qty,
+    countedAt:old&&old.qty===qty?(old.countedAt||Date.now()):Date.now(),order:old?.order||null,sort:old?.sort??Date.now()};
+  if(form.id)data.id=form.id;$('#sSave').disabled=true;try{apply(await call('saveStock',data));close();toast('已儲存')}catch(e){$('#sSave').disabled=false;msg('#sMsg','沒有存成功，請再試一次')}
+}
+async function delItem(b){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='確定要刪除？再按一次';return}
+  try{apply(await call('deleteStock',form.id));close();toast('已刪除')}catch(e){msg('#sMsg','刪除失敗')}}
+function openCount(id,mode){const s=stock.find(x=>x.id===id);
+  open(`<h3>${mode==='arrive'?'到貨了：'+esc(s.name):'清點：'+esc(s.name)}</h3><div class="fl">${mode==='arrive'?'這次到了多少（'+esc(s.unit||'')+'）':'現在還有多少（'+esc(s.unit||'')+'）'}</div><input class="inp" id="cNum" type="number" inputmode="decimal" step="any" min="0">${mode==='arrive'?`<p class="status">會加到目前推算的剩餘量上（大約 ${daysLeft(s)!==null?Math.max(0,(daysLeft(s)*s.perDay)).toFixed(1):(s.qty||0)} ${esc(s.unit||'')}）</p>`:''}<div class="foot"><button class="ghost" id="sCancel">取消</button><button class="pri" id="cSave" data-id="${esc(id)}" data-mode="${mode}">儲存</button></div><p class="status" id="sMsg"></p>`)}
+async function saveCount(id,mode){const s=stock.find(x=>x.id===id),n=Number($('#cNum').value);if($('#cNum').value===''||!(n>=0))return msg('#sMsg','請輸入數字');
+  let qty=n;if(mode==='arrive'){const d=daysLeft(s);const cur=d!==null?Math.max(0,d*s.perDay):(Number(s.qty)||0);qty=Math.round((cur+n)*100)/100}
+  const data={...s};data.qty=qty;data.countedAt=Date.now();if(mode==='arrive')data.order=null;
+  try{apply(await call('saveStock',data));close();toast(mode==='arrive'?'已入庫，謝謝！':'已更新數量')}catch(e){msg('#sMsg','沒有存成功')}}
+async function setOrder(id,on){const s=stock.find(x=>x.id===id);const data={...s};data.order=on?{by:ME,ts:Date.now()}:null;
+  try{apply(await call('saveStock',data));toast(on?'已登記由你下單，其他家人會看到':'已取消下單')}catch(e){toast('沒有存成功')}}
+
+function openBoard(){open(`<h3>家人交代事項</h3><p class="status">例如：這週早晚要餵藥、週六要回診</p><textarea class="inp" id="bTxt" rows="5">${esc(board?.text||'')}</textarea><div class="foot"><button class="ghost" id="sCancel">取消</button><button class="pri" id="bSave">儲存</button></div><p class="status" id="sMsg"></p>`)}
+async function saveBoard(){try{apply(await call('saveBoard',{text:$('#bTxt').value.trim(),by:ME}));close();toast('已更新交代事項')}catch(e){msg('#sMsg','沒有存成功')}}
+
+let undoFn=null,tT=0;
+function toast(t,u){$('#toastTxt').textContent=t;undoFn=u||null;$('#undo').style.display=u?'':'none';$('#toast').classList.add('on');clearTimeout(tT);tT=setTimeout(()=>$('#toast').classList.remove('on'),6000)}
+$('#undo').addEventListener('click',async()=>{const f=undoFn;undoFn=null;$('#toast').classList.remove('on');if(f){try{await f();toast('已復原')}catch(e){toast('復原失敗')}}});
+
+$('#btns').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)openLog(b.dataset.k)});
+$('#editBoard').addEventListener('click',openBoard);
+$('#addItem').addEventListener('click',()=>openItem(null));
+$('#stock').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.order)setOrder(d.order,true);else if(d.cancel)setOrder(d.cancel,false);else if(d.arrive)openCount(d.arrive,'arrive');else if(d.count)openCount(d.count,'count');else if(d.edit)openItem(d.edit)});
+$('#hist').addEventListener('click',async e=>{const b=e.target.closest('[data-del]');if(!b)return;
+  if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='確定？';b.classList.add('danger');return}
+  b.disabled=true;try{apply(await call('deleteLog',b.dataset.del));toast('已刪除')}catch(err){toast('刪除失敗')}});
+function show(v){document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));window.scrollTo(0,0)}
+document.querySelector('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
+renderAll();
+setInterval(renderToday,60000);
+
+// ---------- 登入（家庭密碼＋稱呼） ----------
+const PRESET=['媽媽','爸爸','姊姊','哥哥','妹妹','弟弟','阿嬤','阿公'];
+let pick='';
+$('#whoChips').innerHTML=PRESET.map(p=>`<button class="pill" data-p="${p}">${p}</button>`).join('');
+$('#whoChips').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;pick=b.dataset.p;$('#whoIn').value='';document.querySelectorAll('#whoChips .pill').forEach(p=>p.classList.toggle('on',p===b))});
+$('#whoIn').addEventListener('input',()=>{pick='';document.querySelectorAll('#whoChips .pill').forEach(p=>p.classList.remove('on'))});
+function showLogin(m){$('#login').classList.add('on');$('#loginMsg').textContent=m||'';$('#pwIn').value=PW;const n=ME;if(PRESET.includes(n)){pick=n;document.querySelectorAll('#whoChips .pill').forEach(p=>p.classList.toggle('on',p.dataset.p===n))}else $('#whoIn').value=n}
+async function login(){
+  const name=($('#whoIn').value.trim()||pick).slice(0,20),pw=$('#pwIn').value.trim();
+  if(!name)return $('#loginMsg').textContent='請選或輸入你的稱呼';
+  if(!pw)return $('#loginMsg').textContent='請輸入家庭密碼';
+  PW=pw;$('#loginGo').disabled=true;$('#loginMsg').textContent='登入中…';
+  try{const d=await call('getAll');ME=name;ls.set('luna.pw',pw);ls.set('luna.me',name);$('#meName').textContent=name;$('#login').classList.remove('on');apply(d)}
+  catch(e){PW='';$('#loginMsg').textContent=isPwErr(e)?'密碼不對，請再試一次':'連不上，請檢查網路'}
+  $('#loginGo').disabled=false;
+}
+$('#loginGo').addEventListener('click',login);
+$('#pwIn').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
+$('#switchMe').addEventListener('click',()=>showLogin(''));
+PW=ls.get('luna.pw');ME=ls.get('luna.me');
+if(PW&&ME){$('#login').classList.remove('on');$('#meName').textContent=ME;refresh()}else showLogin('');
+setInterval(()=>{if(document.visibilityState==='visible')refresh()},30000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh()});
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!GAS)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
