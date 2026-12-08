@@ -255,7 +255,7 @@ function renderHist(){
   $('#week').innerHTML='<thead><tr><th>日期</th><th>吃飯</th><th>喝水</th><th>尿（團）</th><th>便便</th><th>嘔吐</th></tr></thead><tbody>'+days.map(row).join('')+'</tbody>';
   if(!logs.length){$('#hist').innerHTML='<div class="empty">還沒有紀錄</div>';return}
   let out='',cur='';
-  for(const e of logs.slice(0,200)){const k=dayKey(e.ts);if(k!==cur){cur=k;out+=`<div class="day">${esc(dayLabel(k))}</div>`}
+  for(const e of logs.slice(0,600)){const k=dayKey(e.ts);if(k!==cur){cur=k;out+=`<div class="day">${esc(dayLabel(k))}</div>`}
     out+=`<div class="ent"><div class="t">${hm(e.ts)}</div><div><b>${esc(KINDS[e.kind]?.n||e.kind)}</b> ${esc(summary(e))}${(e.v?.photos||[]).length?`<button class="ghost" style="margin-top:4px" data-photos="${esc(e.id)}">看照片（${e.v.photos.length}）</button>`:''}<div class="w">${esc(who(e.by))}記錄</div></div>${canWrite?`<button class="x" data-del="${esc(e.id)}">刪除</button>`:''}</div>`}
   $('#hist').innerHTML=out;
 }
@@ -301,7 +301,7 @@ function openLog(kind){
     `<input class="inp" type="text" data-in="${f.k}">`}`).join('')}
     <div class="fl">照片（可不填，可多張）</div><label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">選照片或拍照<input type="file" accept="image/*" multiple id="fPhoto" style="display:none"></label><div class="chips" id="fThumbs" style="margin-top:8px"></div>
     <div class="fl">備註（可不填）</div><input class="inp" type="text" id="fNote" placeholder="例如：吃得比平常慢">
-    <div class="fl">時間</div><input class="inp" type="datetime-local" id="fTs" value="${localInput(Date.now())}">
+    <div class="fl">時間（補記以前的事，改這裡的日期就好）</div><input class="inp" type="datetime-local" id="fTs" value="${localInput(Date.now())}">
     <div class="foot"><button class="ghost" id="fCancel">取消</button><button class="pri" id="fSave">儲存</button></div><p class="status" id="fMsg"></p>`);
 }
 panel.addEventListener('click',async e=>{

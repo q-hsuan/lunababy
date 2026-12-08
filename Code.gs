@@ -59,7 +59,7 @@ function rowsOf_(s) {
 // ---------- 讀取 ----------
 function getAll(pw) {
   check_(pw);
-  const since = Date.now() - 60 * 864e5;
+  const since = Date.now() - 400 * 864e5; // 讀取最近約一年多的紀錄
   const logs = rowsOf_(sheet_(LOG_SHEET, LOG_H)).filter(function (r) { return Number(r[1]) >= since; }).map(function (r) {
     let v = {}; try { v = JSON.parse(r[5] || '{}'); } catch (e) {}
     return {id: String(r[0]), ts: Number(r[1]), kind: String(r[3]), by: String(r[4]), v: v, note: String(r[6] || '')};
