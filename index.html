@@ -120,7 +120,7 @@ a.buy{color:var(--blue);font-weight:700}
 
 <section class="view" id="v-stock">
   <h2>庫存與訂購</h2>
-  <p class="status">「大約還能用幾天」是用上次清點的數量和每天用量推算的。誰下單了就按「我來下單」，其他家人就不會重複買。</p>
+  <p class="status">每用完一包就按「用完一包」，數量會自動扣掉，按錯可以馬上復原。「大約還能用幾天」是用剩下的數量和每天用量推算的。誰下單了就按「我來下單」，其他家人就不會重複買。</p>
   <div id="stock"></div>
   <button class="pri" id="addItem" style="width:100%">＋ 新增品項</button>
 </section>
@@ -259,7 +259,7 @@ function renderStock(){
     ${d===null?'<div class="status">填寫數量和每天用量後，會自動推算還能用幾天</div>':`<div class="meter"><i style="width:${pct}%"></i></div><b>${d<=0?'可能已經用完了':'大約還能用 '+Math.floor(d)+' 天'}</b> `}
     ${s.order?`<span class="tag b">${esc(who(s.order.by))}已下單・${esc(dayLabel(dayKey(s.order.ts)))}</span>`:low?'<span class="tag r">該買了</span>':d!==null?'<span class="tag">充足</span>':''}
     ${url?`<div style="margin-top:6px"><a class="buy" href="${esc(url)}" target="_blank" rel="noopener">前往購買頁面 ↗</a></div>`:''}
-    ${canWrite?`<div class="acts">${s.order?`<button class="pri" data-arrive="${esc(s.id)}">到貨了</button><button class="ghost" data-cancel="${esc(s.id)}">取消下單</button>`:`<button class="pri" data-order="${esc(s.id)}">我來下單</button>`}<button class="ghost" data-count="${esc(s.id)}">清點數量</button><button class="ghost" data-edit="${esc(s.id)}">修改</button></div>`:''}</div>`}).join('');
+    ${canWrite?`<div class="acts">${Number(s.qty)>0?`<button class="pri" data-use="${esc(s.id)}" style="background:var(--ok)">用完一${esc(s.unit||'個')}</button>`:''}${s.order?`<button class="pri" data-arrive="${esc(s.id)}">到貨了</button><button class="ghost" data-cancel="${esc(s.id)}">取消下單</button>`:`<button class="pri" data-order="${esc(s.id)}">我來下單</button>`}<button class="ghost" data-count="${esc(s.id)}">清點數量</button><button class="ghost" data-edit="${esc(s.id)}">修改</button></div>`:''}</div>`}).join('');
 }
 function renderAll(){renderToday();renderHist();renderStock()}
 
@@ -337,6 +337,8 @@ async function saveCount(id,mode){const s=stock.find(x=>x.id===id),n=Number($('#
   let qty=n;if(mode==='arrive'){const d=daysLeft(s);const cur=d!==null?Math.max(0,d*s.perDay):(Number(s.qty)||0);qty=Math.round((cur+n)*100)/100}
   const data={...s};data.qty=qty;data.countedAt=Date.now();if(mode==='arrive')data.order=null;
   try{apply(await call('saveStock',data));close();toast(mode==='arrive'?'已入庫，謝謝！':'已更新數量')}catch(e){msg('#sMsg','沒有存成功')}}
+async function useOne(id){const s=stock.find(x=>x.id===id);if(!s)return;const prev={...s};const data={...s};data.qty=Math.max(0,Math.round((Number(s.qty)-1)*100)/100);data.countedAt=Date.now();
+  try{apply(await call('saveStock',data));toast(`${s.name}：已扣掉 1 ${s.unit||''}，還有 ${data.qty} ${s.unit||''}`,async()=>apply(await call('saveStock',prev)))}catch(e){toast('沒有存成功')}}
 async function setOrder(id,on){const s=stock.find(x=>x.id===id);const data={...s};data.order=on?{by:ME,ts:Date.now()}:null;
   try{apply(await call('saveStock',data));toast(on?'已登記由你下單，其他家人會看到':'已取消下單')}catch(e){toast('沒有存成功')}}
 
@@ -351,7 +353,7 @@ $('#btns').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(
 $('#editBoard').addEventListener('click',openBoard);
 $('#addItem').addEventListener('click',()=>openItem(null));
 $('#stock').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(d.order)setOrder(d.order,true);else if(d.cancel)setOrder(d.cancel,false);else if(d.arrive)openCount(d.arrive,'arrive');else if(d.count)openCount(d.count,'count');else if(d.edit)openItem(d.edit)});
+  if(d.order)setOrder(d.order,true);else if(d.cancel)setOrder(d.cancel,false);else if(d.arrive)openCount(d.arrive,'arrive');else if(d.count)openCount(d.count,'count');else if(d.edit)openItem(d.edit);else if(d.use)useOne(d.use)});
 $('#hist').addEventListener('click',async e=>{const b=e.target.closest('[data-del]');if(!b)return;
   if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='確定？';b.classList.add('danger');return}
   b.disabled=true;try{apply(await call('deleteLog',b.dataset.del));toast('已刪除')}catch(err){toast('刪除失敗')}});
