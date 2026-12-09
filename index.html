@@ -164,7 +164,7 @@ a.buy{color:var(--blue);font-weight:700}
   <h3>歡迎來看 Luna</h3>
   <div class="fl">你是誰？</div>
   <div class="chips" id="whoChips"></div>
-  <input class="inp" id="whoIn" type="text" placeholder="或自己輸入稱呼" style="margin-top:8px">
+  <input id="whoIn" type="hidden">
   <div class="fl">家庭密碼</div>
   <input class="inp" id="pwIn" type="password" autocomplete="current-password">
   <div class="foot"><button class="pri" id="loginGo">進入</button></div>
@@ -475,7 +475,7 @@ renderAll();
 setInterval(renderToday,60000);
 
 // ---------- 登入（家庭密碼＋稱呼） ----------
-const PRESET=['媽媽','爸爸','姊姊','哥哥','妹妹','弟弟','阿嬤','阿公'];
+const PRESET=['Jane','Chia','May'];
 let pick='';
 $('#whoChips').innerHTML=PRESET.map(p=>`<button class="pill" data-p="${p}">${p}</button>`).join('');
 $('#whoChips').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;pick=b.dataset.p;$('#whoIn').value='';document.querySelectorAll('#whoChips .pill').forEach(p=>p.classList.toggle('on',p===b))});
@@ -483,7 +483,7 @@ $('#whoIn').addEventListener('input',()=>{pick='';document.querySelectorAll('#wh
 function showLogin(m){$('#login').classList.add('on');$('#loginMsg').textContent=m||'';$('#pwIn').value=PW;const n=ME;if(PRESET.includes(n)){pick=n;document.querySelectorAll('#whoChips .pill').forEach(p=>p.classList.toggle('on',p.dataset.p===n))}else $('#whoIn').value=n}
 async function login(){
   const name=($('#whoIn').value.trim()||pick).slice(0,20),pw=$('#pwIn').value.trim();
-  if(!name)return $('#loginMsg').textContent='請選或輸入你的稱呼';
+  if(!name)return $('#loginMsg').textContent='請先選你是誰';
   if(!pw)return $('#loginMsg').textContent='請輸入家庭密碼';
   PW=pw;$('#loginGo').disabled=true;$('#loginMsg').textContent='登入中…';
   try{const d=await call('getAll');ME=name;ls.set('luna.pw',pw);ls.set('luna.me',name);$('#meName').textContent=name;$('#login').classList.remove('on');apply(d)}
