@@ -475,7 +475,7 @@ renderAll();
 setInterval(renderToday,60000);
 
 // ---------- 登入（家庭密碼＋稱呼） ----------
-const PRESET=['Jane','Chia','May'];
+const PRESET=['Jane','Chia','May','Alex'];
 let pick='';
 $('#whoChips').innerHTML=PRESET.map(p=>`<button class="pill" data-p="${p}">${p}</button>`).join('');
 $('#whoChips').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;pick=b.dataset.p;$('#whoIn').value='';document.querySelectorAll('#whoChips .pill').forEach(p=>p.classList.toggle('on',p===b))});
